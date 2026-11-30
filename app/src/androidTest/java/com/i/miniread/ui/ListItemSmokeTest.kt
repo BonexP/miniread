@@ -26,7 +26,8 @@ import org.junit.runner.RunWith
 /**
  * 列表项与阅读面板的 UI 冒烟测试（第一张安全网）。
  *
- * 动机：全仓 241 例单测全是纯逻辑（`util/` + `network/`），**UI 层 0 覆盖**。
+ * 动机：本文件加入前，全仓纯 JVM 单测全集中在 `util/` + `network/`，**UI 层 0 覆盖**
+ * （后续单测仍有新增，具体数字见 AGENTS.md §0.2，此处不写死以免漂移）。
  * 因此任何视觉改动都是盲改——本文件存在的意义不是"测细致行为"，而是
  * **把三个列表屏与排版面板锚定住**：改共享组件（如 `MiniCard`）后，
  * 只要渲染或点击断了，这里会立刻失败。
@@ -150,7 +151,6 @@ class ListItemSmokeTest {
                 )
             }
         }
-        val ctx = ApplicationProvider.getApplicationContext<Application>()
         val labels = intArrayOf(
             R.string.reader_typography_font_size,
             R.string.reader_typography_line_height,

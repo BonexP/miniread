@@ -19,7 +19,6 @@
     <string name="settings_hidden_domains">目标域名</string>
     <string name="settings_hidden_domains_hint">服务器地址里的一段文字，不区分大小写；用英文逗号分隔；留空则不对任何站点生效。</string>
     <string name="settings_hidden_feed_ids">订阅源白名单</string>
-    <string name="settings_hidden_feed_ids_hint">只认数字编号，不是标题；推荐用下面的选择器；留空则不对任何文章生效。</string>
     <string name="settings_hidden_referer_rules">Referer 规则</string>
     <string name="settings_hidden_referer_rules_hint">关键字=&gt;地址，用英文分号分隔；从上往下首条命中即生效。</string>
     <string name="settings_hidden_save">保存</string>

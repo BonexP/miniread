@@ -107,7 +107,6 @@ class MainActivity : ComponentActivity() {
                     viewModel.setAuthToken(savedAuthToken)
                     viewModel.fetchFeeds()
                     viewModel.fetchCategories()
-                    viewModel.fetchUserInfo()
                 }
             } catch (e: Exception) {
                 Log.e("MainActivity", "Error loading saved credentials", e)
@@ -187,7 +186,6 @@ sealed class Screen(val route: String, @StringRes val labelRes: Int) {
 @Composable
 fun MainContent(viewModel: MinifluxViewModel) {
     val navController = rememberNavController()
-    var selectedScreen by remember { mutableStateOf(Screen.Feeds.route) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     // Activity 已声明 configChanges（见 AndroidManifest.xml），旋转/分屏/深色切换不再重建
@@ -197,8 +195,6 @@ fun MainContent(viewModel: MinifluxViewModel) {
     val windowSizeClass = calculateWindowSizeClass(context as Activity).widthSizeClass
     val unlockedMsg = stringResource(R.string.settings_hidden_unlocked)
 
-    var currentFeedId by remember { mutableStateOf("") }
-    var currentCategoryId by remember { mutableStateOf("") }
     var isLoggedIn by remember { mutableStateOf(false) }
     var baseUrl by remember { mutableStateOf("") }
     var authToken by remember { mutableStateOf("") }
@@ -208,7 +204,7 @@ fun MainContent(viewModel: MinifluxViewModel) {
     var lastTapAt by remember { mutableStateOf(0L) }
 
     // 阅读排版面板显隐（issue #19 v2）：状态提升到 MainContent，Aa 入口在全局顶栏，
-    // 面板由 ArticleDetailScreen 以「覆盖式浮层」呈现（竖屏顶部下拉 / 横屏侧边滑出），
+    // 面板由 ArticleDetailScreen 以「覆盖式浮层」呈现（四形态统一锚定右上角 TopEnd），
     // 挂在正文 Box 尾兄弟节点、遮挡但不挤压 WebView（§8 坑 12/13/15）。
     // 用 rememberSaveable：旋转 / 配置变化后仍保持展开态（§8 坑 17 同款）。
     var showTypographyPanel by rememberSaveable { mutableStateOf(false) }
@@ -236,7 +232,6 @@ fun MainContent(viewModel: MinifluxViewModel) {
             viewModel.setAuthToken(authToken)
             viewModel.fetchFeeds()
             viewModel.fetchCategories()
-            viewModel.fetchUserInfo()
 
             isLoggedIn = true
         }
@@ -310,7 +305,7 @@ fun MainContent(viewModel: MinifluxViewModel) {
                     },
                     actions = {
                         // 阅读排版入口（issue #19 v2）：与刷新同一栏，仅阅读页显示。
-                        // 面板是覆盖式浮层（竖屏顶部下拉 / 横屏侧边滑出），叠在正文上而非挤走正文。
+                        // 面板是覆盖式浮层（统一锚定右上角 TopEnd），叠在正文上而非挤走正文。
                         if (isArticleDetail) {
                             val typographyOpenDesc = stringResource(R.string.reader_typography_open)
                             IconButton(
@@ -474,15 +469,11 @@ fun MainContent(viewModel: MinifluxViewModel) {
                     ) {
                         composable(Screen.Feeds.route) {
                             FeedListScreen(viewModel) { feedId ->
-                                currentFeedId = feedId.toString()
-                                currentCategoryId = ""
                                 navController.navigate(Screen.EntryList.route + "?feedId=$feedId")
                             }
                         }
                         composable(Screen.Categories.route) {
                             CategoryListScreen(viewModel = viewModel, { categoryId ->
-                                currentCategoryId = categoryId.toString()
-                                currentFeedId = ""
                                 navController.navigate(Screen.EntryList.route + "?categoryId=$categoryId")
                             }, { categoryId ->
                                 navController.navigate(Screen.SubFeedScreen.route + "?categoryId=$categoryId")
@@ -498,8 +489,7 @@ fun MainContent(viewModel: MinifluxViewModel) {
                                     type = NavType.StringType; nullable = true
                                 }
                             )) { backStackEntry ->
-                            currentFeedId = backStackEntry.arguments?.getString("feedId").toString()
-                            val feedId =
+                             val feedId =
                                 backStackEntry.arguments?.getString("feedId")?.toIntOrNull()
                             val categoryId =
                                 backStackEntry.arguments?.getString("categoryId")?.toIntOrNull()
@@ -511,7 +501,6 @@ fun MainContent(viewModel: MinifluxViewModel) {
                         ) { backStackEntry ->
                             val entryId = backStackEntry.arguments?.getInt("entryId")
                             if (entryId != null) {
-                                selectedScreen = Screen.ArticleDetail.route
                                 ArticleDetailScreen(
                                     viewModel = viewModel,
                                     entryId = entryId,
@@ -554,8 +543,6 @@ fun MainContent(viewModel: MinifluxViewModel) {
                                     viewModel = viewModel,
                                     categoryId = it,
                                     onFeedSelected = { feedId ->
-                                        currentFeedId = feedId.toString()
-                                        currentCategoryId = ""
                                         navController.navigate(Screen.EntryList.route + "?feedId=$feedId")
                                     }
                                 )

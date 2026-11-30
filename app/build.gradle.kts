@@ -1,7 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.jetbrains.kotlin.android)
-    alias(libs.plugins.ksp)
 }
 val appVersionName by extra("1.3.0")
 val appVersionCode by extra(130)
@@ -121,7 +120,6 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.material3.window.size)
     implementation(libs.androidx.security.crypto)
-    implementation(libs.adapter.guava)
     implementation(libs.retrofit)
     implementation(libs.converter.gson)
     implementation(libs.androidx.runtime.livedata)

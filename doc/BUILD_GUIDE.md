@@ -317,8 +317,7 @@ base64 -w 0 your-keystore.jks          # Linux
 ### 问题 3：Release 构建失败 - 签名错误
 
 **检查**:
-1. `local.properties` 中是否配置了正确的 Keystore 路径
-2. 环境变量是否正确设置：
+1. 环境变量是否配置正确（`app/build.gradle.kts` **只**读 `System.getenv("KEYSTORE_FILE")`；`local.properties` 仅存 SDK 路径，不参与签名）。缺变量时会自动回退 debug 签名，属 §6 既定行为：
    ```bash
    export KEYSTORE_FILE=/path/to/keystore.jks
    export KEYSTORE_PASSWORD=your_password

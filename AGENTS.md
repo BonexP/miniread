@@ -68,7 +68,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 | 网络 | Retrofit 2.11.0 + Gson Converter + OkHttp（`logging-interceptor` 4.12.0） |
 | 存储 | DataStore Preferences 1.0.0；`androidx.security.crypto` 1.1.0-alpha06（EncryptedSharedPreferences） |
 | 已引入但未使用 | `androidx.preference`（preference-ktx 1.2.1） |
-| 构建 | AGP 8.4.0，KSP `1.9.0-1.0.13`，`composeOptions` kotlinCompilerExtensionVersion `1.5.3` |
+| 构建 | AGP 8.4.0，`composeOptions` kotlinCompilerExtensionVersion `1.5.3`（无注解处理器，故未引入 KSP） |
 
 ### 两个 flavor 对照表
 
@@ -178,8 +178,8 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 | `ui/` | 9 个 Screen | `Login` / `FeedList`（排序编辑、标记已读对话框）/ `CategoryList` / `EntryList`（按 feed 或 category）/ `TodayEntryList`（最近 24h）/ `SubFeed`（某分类下的订阅源）/ `ArticleDetail`（WebView 容器 + 底部操作栏，注入 `assets/` 的 HTML/CSS、阅读位置写入与恢复、`shouldInterceptRequest` 拦截点）/ `HiddenSettings`（连点顶栏标题 7 次进入）/ `SettingsHelp`（纯说明，不改配置）。 |
 | `ui/` 辅助 | `FeedWhitelistPicker` / `SettingsHelpContent` / `MinireadSnackbarHost` | 弹窗多选、帮助页元数据（**只放资源 id**）、全应用统一提示条。 |
 | `ui/adaptive/`、`ui/theme/` | `AdaptiveLayout.kt`（`AdaptiveLayoutHelper`：`isTablet` / `isLandscape` / `shouldUseNavigationRail` / `getContentMaxWidth`）、`NavigationRail.kt`（`AppNavigationRail`）、`Color.kt` / `Theme.kt` / `Type.kt` | 平板适配已完工（§7 禁区，非必要不改）。 |
-| `viewmodel/` | `MinifluxViewModel.kt` | `AndroidViewModel`：全部 API 调用 + LiveData 状态（feeds/entries/categories/userInfo/unread 计数/selectedEntry）、已读 / 收藏 / 翻篇 / 排序。 |
-| `network/` | `MinifluxApi.kt` | `interface MinifluxApi`（所有 `v1/...` 接口）+ 数据类 `Feed` / `Entry` / `Category` / `EntriesResponse` / `UserInfo` / `Icon` 等 + `object RetrofitInstance`（`initialize(baseUrl)` / `api`）。 |
+| `viewmodel/` | `MinifluxViewModel.kt` | `AndroidViewModel`：全部 API 调用 + LiveData 状态（feeds/entries/categories/unread 计数/selectedEntry）、已读 / 收藏 / 翻篇 / 排序。 |
+| `network/` | `MinifluxApi.kt` | `interface MinifluxApi`（所有 `v1/...` 接口）+ 数据类 `Feed` / `Entry` / `Category` / `EntriesResponse` 等 + `object RetrofitInstance`（`initialize(baseUrl)` / `api`）。 |
 | `util/` | 见 §3 | 关键约束：`DataStoreManager` **公开签名不可改**；`InterceptionClipboardFormat` 的 4 行 `key=value` **格式不得变动**（DataStore 被备份规则排除，这是唯一跨设备备份手段）；`InterceptionExamples` **不存任何硬编码地址**；`InterceptionDiagnostics` 切分只能调 `InterceptionSettingsCodec.splitEntries`，`validCount` 与 `isActive` 已由单测锁死。 |
 | flavor 专属 | `standard` / `eink` 的 `eink/EInkConfig.kt`、`EInkUtils.kt` | 标准版空实现（`DISABLE_ANIMATIONS = false`、`isEInkDevice() = false`）；墨水屏实现（黑白配色、`snap()` 动画、基于厂商 / 型号关键字的启发式判断）。**两 flavor API 必须同名同签名**（§7）。 |
 

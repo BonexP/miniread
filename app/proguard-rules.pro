@@ -85,6 +85,10 @@
 # OkHttp
 -dontwarn okhttp3.**
 -dontwarn okio.**
+
+# security-crypto 的上游 Tink 引用了 error_prone 注解（仅编译期注解，运行时不需要）。
+# 此前该注解由已删除的 adapter-guava 间接带入；移除依赖后 R8 会报 Missing class。
+-dontwarn com.google.errorprone.annotations.**
 -keep class okhttp3.** { *; }
 -keep interface okhttp3.** { *; }
 

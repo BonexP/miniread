@@ -42,17 +42,6 @@ interface MinifluxApi {
         @Path("feedId") feedId: Int
     ): Void
 
-    @PUT("v1/feeds/{feedId}/refresh")
-    suspend fun refreshFeed(
-        @Header("X-Auth-Token") authToken: String,
-        @Path("feedId") feedId: Int
-    ): Void
-
-    @PUT("v1/feeds/refresh")
-    suspend fun refreshAllFeeds(
-        @Header("X-Auth-Token") authToken: String
-    ): Void
-
     @GET("v1/feeds/{feedId}/entries")
     suspend fun getFeedEntries(
         @Header("X-Auth-Token") authToken: String,
@@ -72,23 +61,11 @@ interface MinifluxApi {
         val unreads: Map<String, Int>
     )
 
-    @GET("v1/feeds/{feedId}/icon")
-    suspend fun getFeedIcon(
-        @Header("X-Auth-Token") authToken: String,
-        @Path("feedId") feedId: Int
-    ): Icon
-
     @GET("v1/entries/{entryId}")
     suspend fun getEntry(
         @Header("X-Auth-Token") authToken: String,
         @Path("entryId") entryId: Int
     ): Entry
-
-    @POST("v1/entries/{entryId}/bookmark")
-    suspend fun bookmarkEntry(
-        @Header("X-Auth-Token") authToken: String,
-        @Path("entryId") entryId: Int
-    ): Void
 
     @PUT("v1/entries")
     suspend fun markEntryAsUnread(
@@ -131,12 +108,6 @@ interface MinifluxApi {
         @Path("entryId") entryId: Int
     ): Response<Void?>
 
-    @GET("v1/me")
-    suspend fun getUserInfo(
-        @Header("X-Auth-Token") authToken: String
-    ): UserInfo
-
-
     @GET("v1/categories/{categoryId}/feeds")
     suspend fun getCategoryFeeds(
         @Header("X-Auth-Token") authToken: String,
@@ -153,8 +124,6 @@ data class EntryAndStatus
     val status: String = "unread"
 )
 
-
-data class AuthResponse(val token: String)
 
 // 创建 EntriesResponse 数据类以匹配新的 API 响应结构
 data class EntriesResponse(
@@ -209,18 +178,6 @@ data class Category(
 data class FeedCreationRequest(
     val feed_url: String,
     val category_id: Int? = null
-)
-
-data class UserInfo(
-    val id: Int,
-    val username: String,
-    val is_admin: Boolean
-)
-
-data class Icon(
-    val id: Int,
-    val data: String,
-    val mime_type: String
 )
 
 object RetrofitInstance {

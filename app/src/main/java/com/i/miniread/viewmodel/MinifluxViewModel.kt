@@ -13,7 +13,6 @@ import com.i.miniread.network.EntryAndStatus
 import com.i.miniread.network.Feed
 import com.i.miniread.network.FeedCreationRequest
 import com.i.miniread.network.RetrofitInstance
-import com.i.miniread.network.UserInfo
 import com.i.miniread.util.DataStoreManager
 import com.i.miniread.util.FeedSorter
 import com.i.miniread.util.ScrollSnapshot
@@ -42,9 +41,6 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
 
     private val _selectedEntryFeeds = MutableLiveData<List<Feed>>()
     val selectedEntryFeeds: LiveData<List<Feed>> get() = _selectedEntryFeeds
-
-    private val _userInfo = MutableLiveData<UserInfo?>()
-    val userInfo: LiveData<UserInfo?> get() = _userInfo
 
     private val _categoryUnreadCounts = MutableLiveData<Map<Int, Int>>()
     val categoryUnreadCounts: LiveData<Map<Int, Int>> get() = _categoryUnreadCounts
@@ -102,16 +98,9 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
 
     /**
      * 重新加载文章内容
-     * TODO: 实现文章内容的刷新功能
-     * 可能的实现方案：
-     * 1. 重新从 API 获取文章内容
-     * 2. 清除 WebView 缓存并重新加载
-     * 3. 刷新文章的元数据（标题、作者、发布时间等）
      */
     fun reloadArticleContent(entryId: Int) {
         Log.d("MinifluxViewModel", "reloadArticleContent called for entry: $entryId")
-        // TODO: 实现文章内容刷新逻辑
-        // 当前可以先简单地重新加载文章
         loadEntryById(entryId)
     }
 
@@ -302,15 +291,6 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
         fetchEntries("unread", categoryId)
     }
 
-    fun refreshFeeds() {
-        fetchFeeds()
-
-    }
-
-    fun refreshCategories() {
-        fetchCategories()
-    }
-
     fun createFeed(feedUrl: String, categoryId: Int? = null) {
         _authToken.value?.let { token ->
             Log.d(
@@ -344,29 +324,6 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                 }
             }
         }
-    }
-
-    fun fetchUserInfo() {
-        _authToken.value?.let { token ->
-            Log.d("MinifluxViewModel", "Fetching user info")
-            viewModelScope.launch {
-                try {
-                    val response = RetrofitInstance.api.getUserInfo(token)
-                    Log.d(
-                        "MinifluxViewModel",
-                        "User info fetched successfully: ${response.username}"
-                    )
-                    _userInfo.postValue(response)
-                } catch (e: Exception) {
-                    Log.e("MinifluxViewModel", "Error fetching user info", e)
-                    _userInfo.postValue(null)
-                }
-            }
-        } ?: Log.d("MinifluxViewModel", "No auth token available, cannot fetch user info")
-    }
-
-    fun clearError() {
-        _error.value = null
     }
 
     fun fetchTodayEntries() {

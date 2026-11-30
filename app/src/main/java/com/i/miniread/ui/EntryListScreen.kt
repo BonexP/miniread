@@ -84,12 +84,11 @@ fun EntryListScreen(
             )
         }
     } else {
-        viewModel.setCurrentEntryList(entries)
+        LaunchedEffect(entries) { viewModel.setCurrentEntryList(entries) }
 
         LazyColumn(modifier = Modifier.padding(16.dp)) {
             items(entries) { entry ->
                 EntryItem(viewModel, entry, onClick = {
-                    viewModel.setCurrentEntryList(entries)
                     navController.navigate("articleDetail?entryId=${entry.id}")
 
                 })

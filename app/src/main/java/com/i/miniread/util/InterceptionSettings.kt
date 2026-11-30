@@ -63,28 +63,19 @@ object InterceptionSettingsCodec {
         raw.orEmpty().split(SPLIT_REGEX).map { it.trim() }.filter { it.isNotEmpty() }
 
     fun parseDomains(raw: String?): List<String> =
-        raw.orEmpty()
-            .split(SPLIT_REGEX)
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
+        splitEntries(raw).distinct()
 
     fun parseFeedIds(raw: String?): Set<Int> =
-        raw.orEmpty()
-            .split(SPLIT_REGEX)
-            .mapNotNull { it.trim().toIntOrNull() }
-            .toSet()
+        splitEntries(raw).mapNotNull { it.toIntOrNull() }.toSet()
 
     fun parseRefererRules(raw: String?): List<Pair<String, String>> =
-        raw.orEmpty()
-            .split(SPLIT_REGEX)
-            .mapNotNull { entry ->
-                val idx = entry.indexOf(RULE_ARROW)
-                if (idx <= 0) return@mapNotNull null
-                val pattern = entry.substring(0, idx).trim()
-                val referer = entry.substring(idx + RULE_ARROW.length).trim()
-                if (pattern.isEmpty() || referer.isEmpty()) null else pattern to referer
-            }
+        splitEntries(raw).mapNotNull { entry ->
+            val idx = entry.indexOf(RULE_ARROW)
+            if (idx <= 0) return@mapNotNull null
+            val pattern = entry.substring(0, idx).trim()
+            val referer = entry.substring(idx + RULE_ARROW.length).trim()
+            if (pattern.isEmpty() || referer.isEmpty()) null else pattern to referer
+        }
 
     fun formatDomains(domains: List<String>): String =
         domains.joinToString(ITEM_SEPARATOR)

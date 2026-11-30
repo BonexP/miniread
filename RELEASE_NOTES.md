@@ -1,5 +1,7 @@
 # MiniRead v1.3.0
 
+> **补注（2026-11-30）**：本文描述 v1.3.0 tag（2026-11-22）发布当时的状态。此后仓库有若干未发版改动（CI 接入、单测 241→250、`EInkConfig.Colors` 转 0 引用等），已记入 `CHANGELOG.md` 的 `[Unreleased]`。凡本文与当前 `main` 冲突处，以 `AGENTS.md` 与 `CHANGELOG.md` 为准。
+
 MiniRead 是基于 Jetpack Compose + Material Design 3 的 Miniflux 自建 RSS 服务 Android 客户端。
 
 - **版本**：v1.3.0（versionCode 130）

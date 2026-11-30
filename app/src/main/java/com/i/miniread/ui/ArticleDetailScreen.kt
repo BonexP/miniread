@@ -77,6 +77,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.navigation.NavController
+import com.i.miniread.BuildConfig
 import com.i.miniread.MainActivity
 import com.i.miniread.R
 import com.i.miniread.util.ArticleHtml
@@ -100,7 +101,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import okhttp3.Response
-import java.io.File
 import java.util.concurrent.TimeUnit
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -317,7 +317,7 @@ fun ArticleActionsBar(
     val unbookmarkedMsg = stringResource(R.string.article_snackbar_unbookmarked)
     val selectedEntry by viewModel.selectedEntry.observeAsState()
     val context = LocalContext.current
-    val isEink = com.i.miniread.BuildConfig.IS_EINK
+    val isEink = BuildConfig.IS_EINK
     val barModifier = if (isEink) {
         Modifier
             .height(48.dp)
@@ -505,8 +505,6 @@ private fun EInkActionButton(
     }
 }
 
-private const val isOutputHtmlContent = false
-
 // 拦截请求共用单例：复用连接池并设置超时（原实现每次 new OkHttpClient()，无连接池、无超时）
 private val interceptionHttpClient: OkHttpClient by lazy {
     OkHttpClient.Builder()
@@ -591,7 +589,7 @@ fun ArticleWebView(
             // ===== E-Ink 优化：强化焦点管理 =====
             // ⚠️ 注意：E-Ink 版本需要 WebView 获得焦点以支持音量键翻页
             // 原因：MainActivity 的 onKeyDown 方法依赖 currentFocus 获取 WebView
-            if (com.i.miniread.BuildConfig.IS_EINK) {
+            if (BuildConfig.IS_EINK) {
                 // 初始化后立即请求焦点
                 post {
                     requestFocus()
@@ -619,13 +617,13 @@ fun ArticleWebView(
                 // ===== E-Ink 优化：隐藏滚动条 =====
                 // ⚠️ 原因：墨水屏刷新滚动条会产生残影和闪烁
                 // 在 E-Ink 设备上禁用垂直滚动条以避免刷新问题
-                if (com.i.miniread.BuildConfig.IS_EINK) {
+                if (BuildConfig.IS_EINK) {
                     isVerticalScrollBarEnabled = false
                 }
                 
                 // ===== E-Ink 优化：触摸焦点 =====
                 // 改善触摸交互体验，确保触摸时能获得焦点
-                if (com.i.miniread.BuildConfig.IS_EINK) {
+                if (BuildConfig.IS_EINK) {
                     isFocusable = true
                     isFocusableInTouchMode = true
                 }
@@ -634,7 +632,7 @@ fun ArticleWebView(
             setBackgroundColor(0x00000000)
             
             // E-Ink 版本额外的焦点请求
-            if (com.i.miniread.BuildConfig.IS_EINK) {
+            if (BuildConfig.IS_EINK) {
                 requestFocusFromTouch()
             }
 
@@ -778,7 +776,7 @@ fun ArticleWebView(
     //    key 取**解析后的布尔值**而不是 uiModeNight：E-Ink 恒浅色，系统深浅色变化不改变 isDarkTheme，
     //    因此不会触发一次无意义的整页 CSS 重设（墨水屏上那是可见的闪烁）。
     val isDarkTheme = ReaderThemeResolver.isDarkMode(
-        isEink = com.i.miniread.BuildConfig.IS_EINK,
+        isEink = BuildConfig.IS_EINK,
         systemNightMode = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                 Configuration.UI_MODE_NIGHT_YES
     )
@@ -1035,7 +1033,7 @@ fun loadHtmlContentAsync(context: Context, content: String, onHtmlReady: (String
     //    standard 跟随系统。此前这里直接读系统 uiMode，导致 E-Ink 版正文跟着系统变深。
     //    运行期就地刷新的那一处（ArticleWebView 的 LaunchedEffect）必须用同一判据。
     val isDarkMode = ReaderThemeResolver.isDarkMode(
-        isEink = com.i.miniread.BuildConfig.IS_EINK,
+        isEink = BuildConfig.IS_EINK,
         systemNightMode = (context.resources.configuration.uiMode and
                 Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     )
@@ -1079,22 +1077,9 @@ fun loadHtmlContentAsync(context: Context, content: String, onHtmlReady: (String
         }
 //        Log.d("loadHtmlContentAsync", "loadHtmlContentAsync: htmlContent $htmlContent")
 
-        if (isOutputHtmlContent) {
-            CoroutineScope(Dispatchers.IO).launch {
-
-                val file = saveHtmlToFile(context, htmlContent)
-                Log.d("loadHtmlContentAsync", "HTML content saved to: ${file.absolutePath}")
-            }
-        }
         // 在主线程更新UI
         withContext(Dispatchers.Main) {
             onHtmlReady(htmlContent)
         }
     }
-}
-
-fun saveHtmlToFile(context: Context, htmlContent: String): File {
-    val file = File(context.cacheDir, "output.html")
-    file.writeText(htmlContent)
-    return file
 }

@@ -19,7 +19,6 @@
     <string name="settings_hidden_domains">Target domains</string>
     <string name="settings_hidden_domains_hint">Part of the server address, case-insensitive. Separate with English commas. Leave empty to disable.</string>
     <string name="settings_hidden_feed_ids">Feed whitelist</string>
-    <string name="settings_hidden_feed_ids_hint">Numbers only, not titles. Use the picker below. Leave empty to disable.</string>
     <string name="settings_hidden_referer_rules">Referer rules</string>
     <string name="settings_hidden_referer_rules_hint">keyword=&gt;referer, separated by English semicolons. First match wins.</string>
     <string name="settings_hidden_save">Save</string>

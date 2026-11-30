@@ -101,7 +101,7 @@ jj restore        # 仅需一次，强制 jj 重读工作副本
 - 建 / 移 / 删 / 推 tag 一律用 git；jj 侧只需在推送后 `jj git fetch` 让 tag 可见（`tracked` 仍可能为 `false`，无需处理）。
 - 若坚持用 jj 推 tag，未先 fetch 会失败：`Warning: ... refs/tags/vX (reason: stale info)` → `Error: Failed to push some bookmarks`；`--force` **不是**合法参数。
 - 不对称提示：**bookmark 重写后会自动 force-push，tag 不会**。
-- `git tag -a` / `-d` / `-f` / `push` 是唯一路径（本仓库 `v1.0.0`~`v1.1.0` 均为附注 tag）。**禁止**用 `jj tag set` 动发布 tag —— 它只能产出轻量 tag，会把附注降级为普通 commit 引用；也**避免** `jj git push --all`（会把 `tracked=false` 的历史 tag 一并纳入候选）。发布链路本身不依赖附注 tag（`release.yml` 只用 `github.ref_name`，见 AGENTS.md §9），附注仅用于把发布说明写进注记。
+- `git tag -a` / `-d` / `-f` / `push` 是唯一路径（本仓库 `v1.0.0`~`v1.3.0` 均为附注 tag）。**禁止**用 `jj tag set` 动发布 tag —— 它只能产出轻量 tag，会把附注降级为普通 commit 引用；也**避免** `jj git push --all`（会把 `tracked=false` 的历史 tag 一并纳入候选）。发布链路本身不依赖附注 tag（`release.yml` 只用 `github.ref_name`，见 AGENTS.md §9），附注仅用于把发布说明写进注记。
 
 ## 7. jj 改写 `@` 与 git HEAD（AGENTS.md §10.1 第 3 条的展开）
 

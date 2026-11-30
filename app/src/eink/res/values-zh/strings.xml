@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- E-Ink 专用设置 -->
-    <string name="eink_refresh_mode">刷新模式</string>
-    <string name="eink_contrast_enhancement">对比度增强</string>
-    <string name="eink_animation_disabled">动画已禁用以优化显示效果</string>
+    <!-- E-Ink 专属文案放这里（中文）；当前无 E-Ink 专属文案，通用文案见 src/main/res/values-zh/ -->
 </resources>

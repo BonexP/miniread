@@ -15,12 +15,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - 阅读位置编排抽出 `ReadingPositionPolicy`（`isPageLoadEvent` / `isFirstTypographyApplication` / `shouldSaveScrollSnapshot`）3 个纯判定 + 9 例单测；恢复 Effect key 仍仅 `pageLoadTick`/`sizeSignature`（坑 13 未动）。
 - 批次 4（5 项需授权：ProGuard 清理、明文流量收敛、SSRF 收敛、WebView file/content 硬化、超大文件拆分）**未实施**，逐项单独授权后再做。
 
+### Changed（2026-11-30 第二轮审计「零风险」批次，无版本发布）
+- **删未用依赖 / 插件**：`adapter-guava`（全仓 0 处 `CompletableFuture`/`ListenableFuture`，Retrofit 接口全为 `suspend`）、KSP 插件（全仓无注解处理器、无 `ksp(...)` 依赖）；`libs.versions.toml` 同步删除 `adapterGuava` / `ksp` 版本与 `ksp` plugin 声明，并清掉无消费者的 `material3Android` 版本项。
+- **删死代码**：
+  - `MainActivity.MainContent` 的 `selectedScreen` / `currentFeedId` / `currentCategoryId`（只写不读，导航真相源是 `navBackStackEntry`）及全部赋值；
+  - `MinifluxViewModel` 的 `_userInfo` / `userInfo` / `fetchUserInfo()`（全仓无观察者，登录时白打一次 `/v1/me`）、`refreshFeeds` / `refreshCategories` / `clearError`（一行透传，UI 直调 `fetch*`）；
+  - `MinifluxApi` 的 `refreshFeed` / `refreshAllFeeds` / `getFeedIcon` / `bookmarkEntry` / `getUserInfo` 接口与 `AuthResponse` / `UserInfo` / `Icon` 数据类（收藏走后端 `toggleEntryBookMark`）；
+  - `ArticleDetailScreen` 的调试残留 `isOutputHtmlContent` 常量、对应 `if` 死分支与 `saveHtmlToFile()`（常量恒 `false`，永不执行）；
+  - 死资源 `settings_hidden_feed_ids_hint`（实际用 `_manual`）与 eink flavor 的 `eink_refresh_mode` / `eink_contrast_enhancement` / `eink_animation_disabled`（全仓 0 引用）；中英两文件成对删除，key 一致。
+- **复用既有实现**：`InterceptionSettingsCodec` 的 `parseDomains` / `parseFeedIds` / `parseRefererRules` 改为复用同文件的 `splitEntries`，消除三处重复 `split` 与「诊断口径 vs 解析口径」漂移风险（`§7` 的 `InterceptionConfig` 判定语义未动）。
+- **Compose 反模式**：`EntryListScreen` 组合体主体直调 `setCurrentEntryList` 改为 `LaunchedEffect(entries)`，并删除 `onClick` 里的重复调用。
+- **风格**：`ArticleDetailScreen` 的 `com.i.miniread.BuildConfig.IS_EINK` 全限定名改为顶部 `import` + 短名，与其余文件一致。
+- **文档止血**（全部冲突处对齐代码，无版本发布）：
+  - `RELEASE_NOTES.md` 顶部加补注，声明其为 v1.3.0 发布当时快照、发布后事实见 `CHANGELOG [Unreleased]`；
+  - `doc/README.md` 的 L3 约定改为「目录入口加横幅即可，文件级可选」（与实际 10/13 份只有目录横幅一致）；
+  - `doc/BUILD_GUIDE.md` 签名排障修正：`app/build.gradle.kts` **只读** `KEYSTORE_FILE` 等环境变量，`local.properties` 仅存 SDK 路径；
+  - `doc/VC_WORKFLOW.md` 附注 tag 范围 `v1.0.0~v1.1.0` → `~v1.3.0`（与 AGENTS §10.1 及实测一致）；
+  - `doc/KNOWN_PITFALLS.md` 「功能从未发布」→「截至 `v1.2.2` 尚未发布（v1.3.0 才发布）」；
+  - `CHANGELOG.md` 补 `[Unreleased]` / `[1.3.0]` 链接定义、「当前 232」改「当时 232」、删去对 `TECHNICAL_SUMMARY.md` 的失实更新陈述；
+  - `ListItemSmokeTest` KDoc 不再写死「241 例」、删与字段重复的局部 `val ctx`。
+- **`proguard-rules.pro` 补 `-dontwarn com.google.errorprone.annotations.**`**：`security-crypto` 的上游 Tink 在编译期引用了 error_prone 注解（运行时不需要）。这些注解此前由 `adapter-guava` 间接带入，删依赖后 release R8 报 `Missing class ... CanIgnoreReturnValue` 并中断构建。仅加 `-dontwarn`，**未增删任何 keep 规则**（`network.**` 与 `Signature` 原样保留，坑 3/10 的红线未动）。
+- 验证：`assembleStandardDebug` / `assembleEinkDebug` 均 BUILD SUCCESSFUL；`testStandardDebugUnitTest` / `testEinkDebugUnitTest` 各 **250 例全绿**（JUnit XML 复核 `tests=250 failures=0 errors=0`）；**`assembleStandardRelease` / `assembleEinkRelease` 也通过**（release APK 15.68MB / 15.69MB）。
+- 第二轮审计的**需授权项**（ProGuard 死规则清理、明文流量收敛、SSRF 收敛、WebView file/content 硬化、eink flavor 死色值、`assets/fonts/` 17.8MB）**未实施**；报告见 `.workbuddy/reports/miniread-audit2-report-2026-11-30.md`（本机私有）。
+
 ## [1.3.0] - 2026-11-22
 
 ### Changed
 - **AI 开发规范复核与瘦身**（仅文档，无生产代码改动）：`AGENTS.md` 由 425 行精简至 210 行，§0–§10 编号不变；§8 已知坑完整论证外移到新增的 `doc/KNOWN_PITFALLS.md`、§10 命令/回退/实测外移到 `doc/VC_WORKFLOW.md`（两者均声明「冲突以 AGENTS.md 为准」）。新增 §0.2「硬约束速查」把 14 条硬数值前移，抵御工具自动注入截断；全仓易漂移的「约 Lx」行号改为符号名定位；§0.1 `android-native-dev` 技能冲突表按 2026-11-13 复核更新行号（`:111/:124`、`:742`、`:68`）。
-- **文档编排重排四层**（不删、不移动任何文件）：`doc/README.md` 删除无效链接 `BUILD_CONFIGURATION_SUMMARY.md`，重写为 L1 权威 / L2 参考 / L3 历史存档 / 外部资料四层导航；`AGENTS.md` 文档地图同步分层。16 份文档补状态横幅；`doc/CHECKLIST.md` 的 flavor 级 `versionNameSuffix` 打勾改为「已取消」（现行规则见 §6）；`TECHNICAL_SUMMARY.md` / `BUILD_FLAVORS_GUIDE.md` / `BUILD_GUIDE.md` / `QUICK_BUILD_REFERENCE.md` 的 `1.1.0` 与 `v1.1.0` 示例更新为 1.2.2 或 `vX.Y.Z` 占位；`README.md` 去掉硬编码实例地址/Referer、修正「TodayEntryList 继承 EntryListScreen」等事实错误；`doc/archive/README.md` 补 13 份归档清单并修复 `FLAVOR_IMPLEMENTATION.md` 归档后失效链接。`API Reference.md` 标注为上游快照。
-- 校验：全部 md 相对链接零断链；文档重排时的单测基线为 208（当前 232，见 §Added）。
+- **文档编排重排四层**（不删、不移动任何文件）：`doc/README.md` 删除无效链接 `BUILD_CONFIGURATION_SUMMARY.md`，重写为 L1 权威 / L2 参考 / L3 历史存档 / 外部资料四层导航；`AGENTS.md` 文档地图同步分层。16 份文档补状态横幅；`doc/CHECKLIST.md` 的 flavor 级 `versionNameSuffix` 打勾改为「已取消」（现行规则见 §6）；`BUILD_FLAVORS_GUIDE.md` / `BUILD_GUIDE.md` / `QUICK_BUILD_REFERENCE.md` 的 `1.1.0` 与 `v1.1.0` 示例更新为 1.2.2 或 `vX.Y.Z` 占位；`README.md` 去掉硬编码实例地址/Referer、修正「TodayEntryList 继承 EntryListScreen」等事实错误；`doc/archive/README.md` 补 13 份归档清单并修复 `FLAVOR_IMPLEMENTATION.md` 归档后失效链接。`API Reference.md` 标注为上游快照。
+- 校验：全部 md 相对链接零断链；文档重排时的单测基线为 208（当时 232，见本版 §Added「UI 冒烟测试」前的若干条目）。
 - **阅读排版入口上提到全局顶栏、面板不再遮挡正文**：`Aa` 按钮从阅读页内容区的浮层移到 `MainActivity` 顶栏 `actions`（与刷新同一栏，仅阅读页显示）；显隐状态提升到 `MainContent` 并 `rememberSaveable`。面板改为顶栏下方**占空间的独立横条**（正文 `Box` 用 `weight(1f)` 被往下推），彻底不遮挡正文。`ArticleWebView` 组合位置保持恒定，展开/收起不重载页面、不丢阅读位置。
 - **排版面板支持宽屏两列、高度自适应**：`BoxWithConstraints` 按可用宽度在 `maxWidth >= 600.dp` 时排成两列（修长手机横屏 / 平板），窄屏保持单列；高度上限改为 `(maxHeight * 0.65f).coerceIn(160.dp, 360.dp)` 并保留滚动。修复修长手机横屏时面板溢出可视区、观感错乱的问题（此前硬编码 `heightIn(max = 360.dp)`）。六个可调项只在 `sections` 列表定义一次，两种排布共用。
 - **阅读排版面板 v2：形态改为覆盖式浮层、控件按档位数统一**（issue #19）：**推翻上一轮「顶栏下方占空间横条、零遮挡」决策**（坑 20），改为挂在正文 `Box` 尾兄弟节点的覆盖浮层——竖屏顶部下拉、横屏侧边滑出，方向性 docking + 静态「来源边」把手承载语义；**遮挡正文为主动取舍**，换取覆盖不挤走正文高度：避免平板横屏 WebView 被压到 <480px 跌破 `tablet_styles.css` 高度守卫而真实重排（坑 15）、手机横屏不再被压到仅数十 dp 可见高。浮层不用 Dialog / ModalDrawer（scrim 违反坑 18）、E-Ink 走瞬切无动画无 scrim、四形态用 `screenWidthDp > screenHeightDp` 分横竖与 `smallestScreenWidthDp >= 600` 分设备（勿复用 `screenWidthDp >= 600` 的 `isTablet()`）；`ArticleWebView` 组合位置恒定、恢复 Effect key 不含 `showTypographyPanel`/`typography`（坑 12/13）等坑 20 其余红线全部保留。控件按档位数统一：数值增减（`+ / 值 / −`）、两档（`Switch`）、多档（离散 `Slider(steps=3)`）；六字段名改符号 `A`/`↔`/`↕`/`¶`/`Aa`/`≡` 并用 `contentDescription` 补可访问名。同步 `AGENTS.md` §0.2 排版行 / §8 坑 20、`doc/KNOWN_PITFALLS.md` §20（记录决策回退理由、几何量化与新红线）。
@@ -235,6 +258,8 @@ MiniRead 首个正式稳定版本。本次发布将版本语义修正为 SemVer 
 
 ---
 
+[Unreleased]: https://github.com/BonexP/miniread/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/BonexP/miniread/releases/tag/v1.3.0
 [1.2.2]: https://github.com/BonexP/miniread/releases/tag/v1.2.2
 [1.2.1]: https://github.com/BonexP/miniread/releases/tag/v1.2.1
 [1.2.0]: https://github.com/BonexP/miniread/releases/tag/v1.2.0
