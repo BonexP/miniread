@@ -1,4 +1,4 @@
-# AGENTS.md — MiniRead 仓库 AI 开发指令
+﻿# AGENTS.md — MiniRead 仓库 AI 开发指令
 
 > 本文件是本仓库对 AI Agent 的**唯一权威指令**。
 > 这里**只写机制与路径**：所有"具体取值"（真实实例地址、真实 feed id、Referer 规则等）都已改为**用户可配置**，不在文档中记录；需要时请按文中指引「在哪配、怎么改」。
@@ -37,7 +37,7 @@
 
 | 主题 | 不可改的红线 |
 | --- | --- |
-| 版本号 | 唯一来源 `app/build.gradle.kts` 的 `appVersionName` / `appVersionCode`（当前 **1.3.0 / 130**）；**禁止** flavor 或 release 加 `versionNameSuffix`，仅 debug 允许 `-debug` |
+| 版本号 | 唯一来源 `app/build.gradle.kts` 的 `appVersionName` / `appVersionCode`（当前 **1.3.1 / 131**）；**禁止** flavor 或 release 加 `versionNameSuffix`，仅 debug 允许 `-debug` |
 | 文案 | 所有用户可见文案（含 `contentDescription` / Snackbar / Toast / 对话框）走 `res/values`（英）+ `res/values-zh`（中），两文件 key 逐字一致；**禁止 Kotlin 硬编码**；`stringResource()` 只能在 `@Composable` 作用域；不要定义 `app_name` |
 | E-Ink 底栏 | `BottomAppBar` 必须 `Modifier.height(48.dp)` + `tonalElevation = 0.dp` + `contentPadding`（回归点 `3707759`） |
 | 阅读页视口 | `template.html` 必须保留 `<meta name="viewport" content="width=device-width, initial-scale=1">` 与 `html { font-size: 6.4px; }`；`tablet_styles.css` **无条件注入**，媒体查询带 `(min-width:600px) and (min-height:480px)` / `840px` 高度守卫 |
@@ -90,7 +90,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 
 ### 版本号唯一来源
 
-- **唯一来源**：`app/build.gradle.kts` 顶部的 `appVersionName` / `appVersionCode`（当前 **1.3.0 / 130**）。
+- **唯一来源**：`app/build.gradle.kts` 顶部的 `appVersionName` / `appVersionCode`（当前 **1.3.1 / 131**）。
 - 不要在别处硬编码版本；`versionName` / `versionCode` 直接引用这两个 extra 值。
 
 ---
@@ -294,7 +294,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 
 1. 确认 `main` 上版本号（`app/build.gradle.kts` 的 `appVersionName` / `appVersionCode`）已更新。
 2. 打 tag 并推送（`v*`，如 `v1.3.0`）→ 触发 `.github/workflows/release.yml`。该 workflow 只用 `github.ref_name`，**不依赖附注 tag**。
-   ⚠️ **tag 由 git 打与推**（附注 tag，与 `v1.0.0`~`v1.3.0` 一致），命令见 §10.2。用 jj 推 tag 有 `stale info` 前置要求且会把附注降级，见 §10.1 第 4 条。
+   ⚠️ **tag 由 git 打与推**（附注 tag，与 `v1.0.0`~`v1.3.1` 一致），命令见 §10.2。用 jj 推 tag 有 `stale info` 前置要求且会把附注降级，见 §10.1 第 4 条。
 3. CI 产出 `MiniRead-standard-<tag>.apk` / `MiniRead-eink-<tag>.apk` 并发布 GitHub Release。
 4. 本地无 keystore 时 release 回退 debug 签名，**仅用于本地回归**；正式发布走 CI（由 secrets 提供 keystore）。
 
@@ -315,7 +315,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 1. ⚠️ **必须保留仓库级配置 `working-copy.eol-conversion = "input-output"`**（**不在 `.jj/` 内**：jj 0.38 起移出仓库，实际存于 `%APPDATA%\jj\repos\<config-id>\config.toml`，`<config-id>` 即 `.jj/repo/config-id` 的内容，本仓库当前为 `56a476adacc04af8cabf`）。自查：`jj config path --repo` 打印该路径、`jj config list --repo` 含该项；改配置用 `jj config edit --repo`，**不要**去 `.jj/repo/` 下找 `config.toml`。本机 `core.autocrlf=true`（磁盘 CRLF / 仓库 LF），该项**默认 `none`**：缺失时 `jj st` 会把 **115 个文件**全判为已修改（纯行尾差异），且 `gradlew` 有被写成 CRLF 的风险（破坏 Linux CI）。**重建 `.jj` 会生成新 config-id → 配置必然丢失**；换机器同理。重设并强制重读一次：`jj config set --repo working-copy.eol-conversion input-output` + `jj restore`（仅需一次）。修复后磁盘字节**零改动**。**不要**用 `git add --renormalize` 或新增 `.gitattributes` 绕过（jj 不读它）。
 2. ⚠️ **发布 tag 归 git，jj 只读**：实测 `v1.0.0`~`v1.0.3` 在 jj 侧全部 `tracked=false`，是既有常态。建 / 移 / 删 / 推 tag 一律用 git；jj 侧只需推送后 `jj git fetch` 让 tag 可见。若坚持用 jj 推 tag，未先 fetch 会失败（`stale info`）；`--force` **不是**合法参数。不对称提示：**bookmark 重写后会自动 force-push，tag 不会**。
 3. ⚠️ **jj 改写 `@`（`jj commit` / `jj edit` 等）会把 git 的 HEAD 置于 detached 状态** → 此时 `git fetch && git merge --ff-only origin/main` 会**静默失效**（只移动游离 HEAD，`refs/heads/main` 不前进）。**凡要执行写操作的 git 命令，先 `git switch main`**；`git log/diff/show/status` 等只读命令不受影响。实测 `git switch main` 之后不会被再次 detach——正确说法是「**每次 jj 改写 `@` 之后重新挂回一次**」。
-4. **tag 归 git 独占**：`git tag -a` / `-d` / `-f` / `push` 是唯一路径（本仓库 `v1.0.0`~`v1.3.0` 均为附注 tag）。**禁止**用 `jj tag set` 动发布 tag（只能产轻量 tag，会把附注降级）；也**避免** `jj git push --all`（会把 `tracked=false` 的历史 tag 纳入候选）。发布链路不依赖附注 tag（`release.yml` 只用 `github.ref_name`），附注仅用于把发布说明写进注记。
+4. **tag 归 git 独占**：`git tag -a` / `-d` / `-f` / `push` 是唯一路径（本仓库 `v1.0.0`~`v1.3.1` 均为附注 tag）。**禁止**用 `jj tag set` 动发布 tag（只能产轻量 tag，会把附注降级）；也**避免** `jj git push --all`（会把 `tracked=false` 的历史 tag 纳入候选）。发布链路不依赖附注 tag（`release.yml` 只用 `github.ref_name`），附注仅用于把发布说明写进注记。
 5. **推送远程、打 / 移动 / 删除 tag、创建 Release 属公开不可逆动作**，每次均需用户明确授权（同 §9）。清理上游已消失的本地分支同理，且**必须先确认已完全合并**（见 §10.3）。
 
 ### 10.2 常用命令

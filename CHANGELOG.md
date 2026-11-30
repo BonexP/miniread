@@ -1,4 +1,4 @@
-# Changelog
+﻿# Changelog
 
 All notable changes to MiniRead will be documented in this file.
 
@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [1.3.1] - 2026-11-30
+
+### Changed
+- **阅读页正文四周留白收紧**：`ArticleDetailScreen` 正文容器的内边距由四边 `10.dp` 改为 `horizontal = 4.dp, vertical = 6.dp`。该 padding 叠加在 WebView 内 `body` 的 `16px`（手机）/ `32~48px`（平板）之上，原先两侧合计留白偏宽。手机竖屏左右由 26dp 收至 20dp、上下由 26dp 收至 22dp；平板同样收窄 6dp/4dp。
+  - 已知副作用：排版浮层锚定在该正文 `Box` 内，其右缘随之内缩由 10dp 变为 4dp（相对 `Aa` 按钮偏移变化 6dp）。视觉衔接需真机确认（`doc/KNOWN_PITFALLS.md` 坑 20 的 v5 待确认项 ②）。
 
 ### Changed（2026-11-30 审计后销账，无版本发布）
 - **按审计报告实施批次 1–3**（纯文档口径同步 + 低风险清理 + 测试/CI 护栏），双 flavor 单测由 241 → **250 例**（新增 `ReadingPositionPolicyTest` 9 例）：
@@ -258,7 +264,8 @@ MiniRead 首个正式稳定版本。本次发布将版本语义修正为 SemVer 
 
 ---
 
-[Unreleased]: https://github.com/BonexP/miniread/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/BonexP/miniread/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/BonexP/miniread/releases/tag/v1.3.1
 [1.3.0]: https://github.com/BonexP/miniread/releases/tag/v1.3.0
 [1.2.2]: https://github.com/BonexP/miniread/releases/tag/v1.2.2
 [1.2.1]: https://github.com/BonexP/miniread/releases/tag/v1.2.1

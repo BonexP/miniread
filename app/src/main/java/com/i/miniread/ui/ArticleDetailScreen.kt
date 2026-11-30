@@ -141,11 +141,14 @@ fun ArticleDetailScreen(
                 .padding(innerPadding)
         ) {
             // 正文容器占满 Column（面板改为正文 Box 内的覆盖浮层，不再占据一个兄弟槽位）。
+            // 上下 6dp / 左右 4dp：这里的 padding 会叠在 WebView 内 body 的 16px(手机)/32~48px(平板) 上，
+            // 原来四边 10dp 让两侧合计留白偏宽（见 doc/KNOWN_PITFALLS.md 的 v5 待确认项 ②）。
+            // ⚠️ 排版浮层锚定在本文 Box 内，改这里的数值会同时移动浮层的右缘。
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(10.dp)
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
             ) {
             // WebView 始终在 slot 0，组合位置恒定。
             // ⚠️ 覆盖浮层只能作为 WebView 之后的尾兄弟节点增删 —— 若把 WebView 包进
