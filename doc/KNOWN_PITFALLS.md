@@ -19,17 +19,17 @@ Manifest 未注册宿主 Activity（`AndroidManifest.xml` 只有 `MainActivity`�
 
 `com.i.miniread.model.**`（数据模型实际都在 `network/` 包）。⚠️ v1.2.1 已删过 3 条**全量** Compose keep（`-keep class androidx.compose.**` 等，其下 ui/foundation/runtime/material3 四组细分 keep 保留），删任何规则前先核对当前文件内容，勿误删细分规则。改动必须回归 **release 包体 + 定向拦截 + 图片加载**（见坑 10）。
 
-## 4. `network/MinifluxApi.kt` 有两个 `deleteFeed` 重载
+## 4. `network/MinifluxApi.kt` 的 `deleteFeed` 重载（✅ 已消除）
 
-一个 `Int` 返回 `Void`、一个 `Long` **无返回类型**。改动时注意区别。
+原有两个重载（`Int` 返回 `Void`、`Long` 无返回类型）；无调用的 `Long` 重载已删除，现仅 `Int` 版本。保留标题编号以免与 AGENTS.md §8 坑 4 的引用漂移。
 
-## 5. `viewmodel/MinifluxViewModel.kt` 末尾的 `FeedListViewModel` 疑似死代码
+## 5. `viewmodel/MinifluxViewModel.kt` 末尾的 `FeedListViewModel` 死代码（✅ 已消除）
 
-`async` 结果未被使用，且未被任何 UI 引用。删除前先 `grep` 全仓确认 0 引用。
+`FeedListViewModel` / `FeedState` / `FeedWithUnreadCount` 连同 `fetchFeedCounters()` 已删除（原 `async` 结果未被使用、无 UI 引用、`cachedCounters` 从未赋值）。保留标题编号以免与 AGENTS.md §8 坑 5 的引用漂移。
 
-## 6. `app/src/androidTest/` 为空目录
+## 6. `app/src/androidTest/` 的 UI 冒烟测试
 
-本项目测试**全部**在 `app/src/test/`（纯 JVM），`androidTest/` 仅 `java/` 空壳。
+纯 JVM 单测在 `app/src/test/`（禁 `android.*` / Robolectric）；`app/src/androidTest/` 另有 UI 冒烟测试 `ui/ListItemSmokeTest.kt`（2026-11-21 起，5 例：三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在），跑 `connectedStandardDebugAndroidTest`。⚠️ 该仪器测试需要 `~/.android/debug.keystore(.lock)` 的文件访问，沙箱默认会拒。UI 测试里不要写死中英文案（跟随设备语言），一律 `context.getString(R.string.xxx)`；不要用 `assertIsDisplayed()` 断言面板内容（面板超一屏 + 强制绘制，易触发 `ReferenceQueueDaemon ... HardwareRenderer` 超时）。旧的「测试全在 `test/`」口径已作废，以 AGENTS.md §8 坑 6 为准。
 
 ## 7. NavHost 已合并为一份（✅ 2026-10-13 修复）
 

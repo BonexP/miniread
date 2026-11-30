@@ -137,12 +137,6 @@ interface MinifluxApi {
     ): UserInfo
 
 
-    @DELETE("v1/feeds/{feedId}")
-    suspend fun deleteFeed(
-        @Header("X-Auth-Token") authToken: String,
-        @Path("feedId") feedId: Long
-    )
-
     @GET("v1/categories/{categoryId}/feeds")
     suspend fun getCategoryFeeds(
         @Header("X-Auth-Token") authToken: String,

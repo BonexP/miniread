@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed（2026-11-30 审计后销账，无版本发布）
+- **按审计报告实施批次 1–3**（纯文档口径同步 + 低风险清理 + 测试/CI 护栏），双 flavor 单测由 241 → **250 例**（新增 `ReadingPositionPolicyTest` 9 例）：
+  - 文档口径统一到 v1.3.0/130：`AGENTS.md` / `README.md` / `doc/*` / `TECH_DEBT.md`；`TECH_DEBT.md` A2/A3 销账、A4 更新到 250、§3.3 与 `KNOWN_PITFALLS.md` §6 改写为登记 UI 冒烟测试；AGENTS §8 坑 4/5、KNOWN_PITFALLS §4/5 标注「已消除」。
+  - 删除死代码：`FeedListViewModel`/`FeedState`/`FeedWithUnreadCount` + `fetchFeedCounters()`、`deleteFeed(Long)` 重载、`FlavorUsageExample.kt`、两 flavor 的 `flavor_*` 死资源（双语 key 成对）。
+  - CI：`release.yml` 加 `permissions: contents: write` + `action-gh-release@v2` + 上传前 apksigner 证书指纹校验（防 debug 签名 release 包发布）；`build.yml` 加双 flavor lint、PR 阶段跑 release 验证 R8、手动 dispatch 起 AVD 跑 `connectedStandardDebugAndroidTest`。
+  - 阅读位置编排抽出 `ReadingPositionPolicy`（`isPageLoadEvent` / `isFirstTypographyApplication` / `shouldSaveScrollSnapshot`）3 个纯判定 + 9 例单测；恢复 Effect key 仍仅 `pageLoadTick`/`sizeSignature`（坑 13 未动）。
+- 批次 4（5 项需授权：ProGuard 清理、明文流量收敛、SSRF 收敛、WebView file/content 硬化、超大文件拆分）**未实施**，逐项单独授权后再做。
+
 ## [1.3.0] - 2026-11-22
 
 ### Changed

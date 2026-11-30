@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- E-Ink flavor specific strings (default locale: English) -->
-    <string name="flavor_description">E-Ink Optimized Edition</string>
-    <string name="flavor_welcome">Welcome to MiniRead E-Ink Edition</string>
-
     <!-- E-Ink specific settings -->
     <string name="eink_refresh_mode">Refresh Mode</string>
     <string name="eink_contrast_enhancement">Contrast Enhancement</string>

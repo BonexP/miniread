@@ -37,6 +37,9 @@ jobs:
       - name: Run unit tests
         run: ./gradlew testStandardDebugUnitTest testEinkDebugUnitTest
 
+      - name: Run Android lint (both flavors)
+        run: ./gradlew lintStandardDebug lintEinkDebug
+
       - name: Build all flavor Debug APKs
         run: |
           echo "Building Standard Debug..."
@@ -63,6 +66,16 @@ jobs:
           path: app/build/outputs/apk/eink/debug/app-eink-debug.apk
           retention-days: 30
 
+      # PR 阶段就验证 R8 / 资源收缩能否编译通过：本地/PR 无 keystore，
+      # release 会自动回退 debug 签名（AGENTS §6），仅用于构建验证，不作为发布产物。
+      - name: Build Release APKs (R8 shrink check)
+        if: github.event_name == 'pull_request'
+        run: |
+          echo "Verifying R8/resource shrink on Standard Release..."
+          ./gradlew assembleStandardRelease
+          echo "Verifying R8/resource shrink on E-Ink Release..."
+          ./gradlew assembleEinkRelease
+
       - name: Build Summary
         run: |
           echo "## 构建完成 ✅" >> $GITHUB_STEP_SUMMARY
@@ -78,4 +91,47 @@ jobs:
           echo "- 应用 ID: com.i.miniread.eink" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "可从 Actions 的 Artifacts 区域下载编译好的 APK" >> $GITHUB_STEP_SUMMARY
+
+  ui-smoke:
+    name: Connected UI smoke test (manual only)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Android SDK
+        # v4 avoids the removed `sdkmanager tools` package (see build job comment).
+        uses: android-actions/setup-android@v4
+
+      # connectedAndroidTest needs a running AVD. ubuntu-latest ships no AVD,
+      # so use a community action that boots one via KVM (available on GH runners).
+      - name: Start Android emulator (AVD API 34)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          # Gradle task runs inside this action while the AVD is alive.
+          script: |
+            chmod +x ./gradlew
+            # AGENTS §8 坑 6: instrumentation tests require ~/.android/debug.keystore.
+            # ubuntu runners usually have it via Android SDK tooling; if missing,
+            # keytool can generate a debug keystore at the standard location.
+            if [ ! -f "$HOME/.android/debug.keystore" ]; then
+              mkdir -p "$HOME/.android"
+              keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" \
+                -storepass android -keypass android -alias androiddebugkey \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+            ./gradlew connectedStandardDebugAndroidTest
 

@@ -41,18 +41,17 @@ MiniRead 是基于 Jetpack Compose + Material Design 3 的 Miniflux 自建 RSS �
 
 - **列表卡片双形态统一**：`CategoryItem` / `FeedItem` / `EntryItem` 三处各自手写的 standard/E-Ink 分支收敛为单一 `MiniCard`，`BuildConfig.IS_EINK` 分支 56 → 47 处。**视觉输出与改动前一致**（等价抽取，非重设计）。
 - **新增 UI 冒烟测试**：`ListItemSmokeTest` 5 例（三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在）。此前全仓单测全是纯逻辑、UI 层零覆盖。
-  - ⚠️ 该测试目前**只在本地手动执行**（`connectedStandardDebugAndroidTest`），**未接入 CI**。
+  - 发布时该测试只在本地手动跑；**v1.3.0 发布后已接入 CI**：`build.yml` 增加 `workflow_dispatch` 手动 job 起 AVD 跑 `connectedStandardDebugAndroidTest`。
 
 ## 已知限制与未完成项
 
 - **Android 7.0–11 的配色仍是 Compose 模板紫**（`#6650a4`）。系统取色（Material You）要求 API 31+，`minSdk` 为 25，因此这部分用户拿不到动态取色。已确定改用应用图标色 `#029888`（青绿），**本版未实施**，记录于 `TECH_DEBT.md` D1。
 - **`Shapes` 未接入主题**：圆角仍散落为手写 `RoundedCornerShape(8/12/16.dp)`，未统一到 `MaterialTheme(shapes = ...)`。记录于 `TECH_DEBT.md` D3。
-- **`EInkConfig.Colors` 内含灰色**（`#F5F5F5` / `#757575` / `#BDBDBD`），与「E-Ink 无灰」红线冲突；当前仅被示例文件引用，不影响真实界面。记录于 `TECH_DEBT.md` D2。
-- **UI 测试未接入 CI**：`build.yml` 仍只跑单元测试。
+- **`EInkConfig.Colors` 内含灰色**（`#F5F5F5` / `#757575` / `#BDBDBD`），与「E-Ink 无灰」红线冲突；原唯一引用方示例文件已删除，现 0 引用、不影响真实界面。记录于 `TECH_DEBT.md` D2。
 
 ## 质量状态
 
-- 纯 JVM 单测：**241 例**（双 flavor 各跑一次）
+- 纯 JVM 单测：**250 例**（双 flavor 各跑一次；241 + 后补 `ReadingPositionPolicyTest` 9 例）
 - UI 冒烟测试：**5 例**（Medium_Tablet 上通过）
 - 双 flavor 构建通过（`assembleStandardDebug` / `assembleEinkDebug`）
 

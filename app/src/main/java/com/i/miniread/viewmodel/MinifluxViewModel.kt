@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.i.miniread.network.Category
 import com.i.miniread.network.Entry
@@ -19,11 +18,6 @@ import com.i.miniread.util.DataStoreManager
 import com.i.miniread.util.FeedSorter
 import com.i.miniread.util.ScrollSnapshot
 import com.i.miniread.util.TimeWindow
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class MinifluxViewModel(application: Application) : AndroidViewModel(application) {
@@ -564,26 +558,6 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
         }.also { if (it == null) Log.w("Navigation", "Invalid next entry") }
     }
 
-    fun fetchFeedCounters() :  Map<String, Int> {
-
-        var unreadCount= mutableMapOf<String,Int>()
-        _authToken.value?.let { token ->
-            Log.d("MinifluxViewModel", "Fetching feed counters")
-            viewModelScope.launch {
-                try {
-                    val response = RetrofitInstance.api.getFeedCounters(token)
-                    Log.d("MinifluxViewModel", "Feed counters fetched successfully: ${response.unreads.size} items")
-                    // 这里可以处理未读计数数据
-                    unreadCount= response.unreads as MutableMap<String, Int>
-                } catch (e: Exception) {
-                    Log.e("MinifluxViewModel", "Error fetching feed counters", e)
-                }
-            }
-        } ?: Log.d("MinifluxViewModel", "No auth token available, cannot fetch feed counters")
-        return unreadCount
-
-    }
-
     // 保存 Feed 的自定义排序
     fun saveFeedOrder(feedList: List<Feed>) {
         viewModelScope.launch {
@@ -610,49 +584,5 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
             Log.e("MinifluxViewModel", "Error loading feed order", e)
             feeds.sortedBy { it.title }
         }
-    }
-}
-
-data class FeedWithUnreadCount(
-    val id: Int,
-    val title: String, // 或其他字段
-    val unreadCount: Int // 未读计数
-)
-// ViewModel状态枚举
-sealed class FeedState {
-    object Loading : FeedState() // 加载中
-    data class Success(val feeds: List<FeedWithUnreadCount>) : FeedState() // 成功，包含合并数据
-    data class Error(val message: String) : FeedState() // 错误
-}
-class FeedListViewModel(private val apiService: MinifluxViewModel) : ViewModel() {
-    private val _feedState = MutableStateFlow<FeedState>(FeedState.Loading)
-    val feedState: StateFlow<FeedState> = _feedState.asStateFlow()
-    // 缓存计数在内存中，减少重复请求
-    private var cachedCounters: Map<Int, Int>? = null // 键是订阅源ID，值是未读计数
-    // 初始化时加载数据（当ViewModel创建时调用，或在UI导航时触发）
-    init {
-        loadFeedsAndCounters()
-    }
-    // 核心函数：并发加载订阅源列表和计数
-    fun loadFeedsAndCounters() {
-        viewModelScope.launch {
-            _feedState.value = FeedState.Loading // 设置加载状态
-            try {
-                // 使用SupervisorJob防止一个请求失败影响另一个
-                val deferredFeeds = async(SupervisorJob()) { apiService.fetchFeeds() }
-                val deferredCounters = async(SupervisorJob()) { apiService.fetchFeedCounters() }
-                val feeds = deferredFeeds.await()
-                val counters = deferredCounters.await()
-                // 合并数据：遍历feeds列表，匹配counters中的未读计数
-
-            } catch (e: Exception) {
-                _feedState.value = FeedState.Error("Failed to load feeds: ${e.message}") // 处理错误
-            }
-        }
-    }
-
-    // 如果在其他界面需要特定订阅源的未读计数（可选）
-    fun getUnreadCountForFeed(feedId: Int): Int {
-        return cachedCounters?.get(feedId) ?: 0 // 从内存缓存中获取，默认0
     }
 }

@@ -116,3 +116,43 @@ object ReadingPositionResolver {
         return kotlin.math.abs(native.scrollY - expected) > tolerancePx
     }
 }
+
+/**
+ * 阅读位置编排中的**纯判定**（H-02/H-03）：从 `ArticleWebView` 的 Effect 里抽出，
+ * 便于纯 JVM 单测锁死坑 13 的红线。
+ *
+ * ⚠️ 本对象只判定「要不要做」，不改变任何 Effect 的 key：恢复 Effect 的 key 仍然只能是
+ * `pageLoadTick` 与 `sizeSignature`，**绝不**加入 `typography` / `showTypographyPanel`（坑 13/20）。
+ */
+object ReadingPositionPolicy {
+
+    /**
+     * 真·页面加载事件：本轮 `pageLoadTick` 与上次已处理的 tick 不同。
+     * 初始 `pageLoadTick = 0` / `lastHandled = -1`，首个 `onPageFinished` 自增到 1 → true；
+     * 纯布局变化（旋转/分屏）tick 不变 → false，走 skip-restore 判据。
+     */
+    fun isPageLoadEvent(pageLoadTick: Int, lastHandledPageLoadTick: Int): Boolean =
+        pageLoadTick != lastHandledPageLoadTick
+
+    /**
+     * 排版调节是否属于「新页面首次应用」（H-03）：tick 前进即为新页面，
+     * 同一 tick 内再次进入即为用户调节（需要重锚）。
+     */
+    fun isFirstTypographyApplication(pageLoadTick: Int, lastAppliedPageLoadTick: Int): Boolean =
+        pageLoadTick != lastAppliedPageLoadTick
+
+    /**
+     * 是否允许写入一次滚动快照（坑 13 的 force-record 红线）。
+     *
+     * - 尺寸无效（未布局完成）一律不写；
+     * - **force 路径禁止用 `scrollY <= 0` 覆盖已保存位置**：页面刚加载完 / WebView 重建时
+     *   scrollY 本就是 0，直接回写会抹掉待恢复的进度；用户手动滚回顶部由非 force 路径写入。
+     *
+     * 节流（位移闸 / 时间闸）仍留在调用方，本函数只负责确定性守卫部分。
+     */
+    fun shouldSaveScrollSnapshot(snapshot: ScrollSnapshot, force: Boolean): Boolean {
+        if (snapshot.contentHeight <= 0 || snapshot.viewportHeight <= 0) return false
+        if (force && snapshot.scrollY <= 0) return false
+        return true
+    }
+}

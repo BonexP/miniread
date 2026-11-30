@@ -5,6 +5,9 @@ on:
     tags:
       - 'v*'  # 例如 v1.0.0 才会触发构建和发布
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Build Release APK
@@ -50,6 +53,67 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEYSTORE_FILE: ${{ env.KEYSTORE_FILE }}
 
+      - name: Verify release signing (fail loud on debug-signed APK)
+        # Guardrail for M-06: app/build.gradle.kts silently falls back to the
+        # debug signing config when hasReleaseKeystore is false. Never publish
+        # a debug-signed "release" APK. This step FAILS THE BUILD unless each
+        # APK's signing-certificate SHA-256 matches the decoded release keystore
+        # (and is not the well-known Android Debug key). No `|| true`, no swallowing.
+        env:
+          KEYSTORE_FILE: ${{ env.KEYSTORE_FILE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -e
+          if [ -z "${KEYSTORE_FILE:-}" ] || [ ! -s "$KEYSTORE_FILE" ]; then
+            echo "::error::KEYSTORE_FILE is missing/empty: refusing to publish a debug-signed release APK."
+            exit 1
+          fi
+          ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -name zipalign -type f | sort -V | tail -1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          if [ -z "$ZIPALIGN" ] || [ -z "$APKSIGNER" ]; then
+            echo "::error::zipalign/apksigner not found under $ANDROID_HOME/build-tools"
+            exit 1
+          fi
+
+          # Expected fingerprint from the release keystore decoded above.
+          EXPECTED_SHA256="$(keytool -list -v -keystore "$KEYSTORE_FILE" \
+            -storepass "${KEYSTORE_PASSWORD:?KEYSTORE_PASSWORD missing}" \
+            | grep -i 'SHA256:' | head -1 | sed 's/.*SHA256:[[:space:]]*//' \
+            | tr -d ':' | tr 'A-F' 'a-f')"
+          if [ -z "$EXPECTED_SHA256" ]; then
+            echo "::error::Cannot read SHA-256 fingerprint from release keystore."
+            exit 1
+          fi
+          echo "Expected release certificate SHA-256: $EXPECTED_SHA256"
+
+          for apk in \
+            app/build/outputs/apk/standard/release/app-standard-release.apk \
+            app/build/outputs/apk/eink/release/app-eink-release.apk; do
+            if [ ! -f "$apk" ]; then
+              echo "::error::Missing release APK: $apk"
+              exit 1
+            fi
+            "$ZIPALIGN" -c -p 4 "$apk"   # R8/资源收缩后的 release 必须已 zipalign
+
+            CERTS="$("$APKSIGNER" verify --print-certs "$apk")"  # fails the step if unsigned/invalid
+            echo "::group::Certificates for $apk"
+            echo "$CERTS"
+            echo "::endgroup::"
+
+            if echo "$CERTS" | grep -qi "Android Debug"; then
+              echo "::error::$apk is signed with the DEBUG key; refusing to publish."
+              exit 1
+            fi
+
+            ACTUAL_SHA256="$(echo "$CERTS" | grep -i 'certificate SHA-256 digest:' \
+              | head -1 | sed 's/.*digest:[[:space:]]*//' | tr -d ':' | tr 'A-F' 'a-f')"
+            if [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
+              echo "::error::$apk certificate ($ACTUAL_SHA256) does not match the release keystore ($EXPECTED_SHA256); refusing to publish."
+              exit 1
+            fi
+            echo "$apk signed with release keystore certificate ✓"
+          done
+
       - name: Rename APK files
         run: |
           cd app/build/outputs/apk
@@ -62,7 +126,7 @@ jobs:
           fi
 
       - name: Upload Standard APK to GitHub Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           files: |
             app/build/outputs/apk/standard/release/MiniRead-standard-${{ github.ref_name }}.apk

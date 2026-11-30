@@ -1,7 +1,7 @@
 # MiniRead 悬而未决技术债清单
 
 > **层级**：L2 参考（允许滞后，**冲突时一律以 `AGENTS.md` 为准**）。
-> **快照日期**：2026-11-13。
+> **快照日期**：2026-11-30。
 > **标记**：🔒 = AGENTS.md §7 禁区（不要动）；✋ = 需用户单独确认 / 单独授权；📄 = 仅文档改动；✅ = 仓库文档已明确登记为「遗留 / 未做 / 另列技术债」。
 > **定位约定**：沿用 AGENTS.md「路径为仓库相对路径、代码定位用符号名 / 文件名、不写行号」。
 > **分组**：§1 低风险可立即做 → §2 需单独确认 → §3 只记录不动 → §4 会话来源候选项（**非仓库证据，不纳入正式清单**）。
@@ -10,7 +10,7 @@
 ## 0. 证据来源与去重
 
 - 来源：`AGENTS.md` §7 禁区与 §8 已知坑、`doc/KNOWN_PITFALLS.md`、`app/src` 下所有 `.kt` 的 `TODO`（共 5 处、0 处 FIXME）、`app/src/main/assets/fonts/` 体积与 `@font-face` 引用、`CHANGELOG.md` 各节的「未做 / 遗留」、`README.md`「未来改进」、`RELEASE_NOTES.md`「已知限制」。
-- 去重合并：字体资产（AGENTS §8 坑 20 + KNOWN_PITFALLS §20 + CHANGELOG）→ B2；reader-header（源码 TODO + CHANGELOG 1.1.0）→ B4；文章刷新（3 处 TODO）→ B3；proguard（§8 坑 3 + KNOWN_PITFALLS §3 + CHANGELOG 1.2.1）→ B1；`deleteFeed` / `FeedListViewModel` / `androidTest` / `SettingsFragment` → A3 / A2 / §3.3 / §3.2。
+- 去重合并：字体资产（AGENTS §8 坑 20 + KNOWN_PITFALLS §20 + CHANGELOG）→ B2；reader-header（源码 TODO + CHANGELOG 1.1.0）→ B4；文章刷新（3 处 TODO）→ B3；proguard（§8 坑 3 + KNOWN_PITFALLS §3 + CHANGELOG 1.2.1）→ B1；`androidTest` / `SettingsFragment` → §3.3 / §3.2。（`deleteFeed` / `FeedListViewModel` 原为 A3 / A2，2026-11-30 已了结销账。）
 - 仓库内**不存在**其它技术债 / backlog / roadmap / TODO / PLAN 类文件；`doc/KNOWN_PITFALLS.md` 是论证文档而非清单。本文件不复制其论证，只做索引。
 
 ## 1. 低风险可立即做
@@ -21,23 +21,15 @@
 - **建议**：先确认二者同源同义（前者来自 `fetchCategoriesUnreadCount()`，后者来自 `fetchCategories()` 的 `total_unread`）；确认后删掉 `CategoryItem` 的 `unreadCount` 形参，UI 直接读 `category.unreadCount`。
 - **风险**：⚠️ 数据源不同，**未确认语义前直接删可能改变列表显示的未读数**；改后回归「分类列表未读计数」与「标记分类为已读」对话框。
 
-### A2 · `FeedListViewModel` / `FeedState` / `FeedWithUnreadCount` 死代码 ✅
-- **位置**：`viewmodel/MinifluxViewModel.kt` 末尾三个类型。
-- **现状**：只读 grep 复核，三个类型在 `app/src` 下仅本文件内出现，0 处外部 / UI 引用；`loadFeedsAndCounters()` 的 `await()` 结果未被消费；`getUnreadCountForFeed()` 依赖的 `cachedCounters` 从未赋值。
-- **建议**：连同三个类型一并删除，清掉因此不再需要的 import。
-- **风险**：实施前**再跑一次全仓 grep**（含 `app/src/test/`、`app/src/{standard,eink}/`）；勿动上方 `saveReadingPosition` / `getReadingPosition` 等阅读位置逻辑。
+### ~~A2 · `FeedListViewModel` 死代码~~ ✅ 已了结（2026-11-30）
+三个类型连同 `fetchFeedCounters()` 已删除，0 残留。原条目见 git 历史；勿重建。
 
-### A3 · `MinifluxApi` 两个 `deleteFeed` 重载 ✅
-- **位置**：`network/MinifluxApi.kt` 的 `interface MinifluxApi`。
-- **现状**：`Int` 形参返回 `Void`、`Long` 形参**无返回类型**，同为 `@DELETE("v1/feeds/{feedId}")`；全 `app/src` 只有一处调用（`MinifluxViewModel.deleteFeed(feedId: Int)`），`Long` 重载无任何调用点。
-- **建议**：删除未被调用的 `Long` 重载。
-- **风险**：改前再次 grep 全部调用点；改后回归「删除订阅源」；`Long` 版本返回 `Unit` 与 `Int` 版本的 `Void` 不等价，**不要随手互换**。
+### ~~A3 · `deleteFeed` 双重载~~ ✅ 已了结（2026-11-30）
+无调用的 `Long` 重载已删除，现仅 `Int` 版本。原条目见 git 历史；勿重建。
 
-### A4 · `CHANGELOG.md` `[Unreleased]` 内单测用例数口径 📄
-- **位置**：`CHANGELOG.md` `[Unreleased]`。
-- **现状**：曾同时出现 208 与 232 两个用例数（208 为文档重排时的基线）。
-- **建议**：已改为「基线 208（当前 232，见 §Added）」，保持即可；后续新增测试注意同步 `AGENTS.md` §0.2 / §3。
-- **风险**：不改生产代码；数字须与 `AGENTS.md` 一致。
+### A4 · 单测用例数口径 📄 ✅ 已同步（2026-11-30）
+- **现状**：历史演进 208 → 232 → 240 → 241 → **250**（新增 `ReadingPositionPolicyTest` 9 例）；`AGENTS.md` §0.2 / §3、`RELEASE_NOTES.md` 当前版本均为 250。`CHANGELOG.md` 各历史节的 208/232/240/241 是当时的事实，保留。
+- **建议**：后续新增测试同步 `AGENTS.md` §0.2 / §3 与 `RELEASE_NOTES.md` 的当前版本段。
 
 ## 2. 需单独确认 ✋
 
@@ -75,18 +67,18 @@
 
 ### D1 · 三套互相矛盾的「品牌色」⏸ ☑
 - **位置**：`ui/theme/Color.kt`（`Purple40 = #6650a4` 等 6 个模板色）、`app/src/standard/res/values/colors.xml`（`flavor_primary = #6200EE` / `flavor_secondary = #03DAC6`）、`app/src/main/res/values/ic_launcher_background.xml`（`#029888` 青绿，仅 launcher 用）。
-- **现状**：
-  1. **`Color.kt` 是 Compose 模板原封文件**（11 行，紫/粉），但它是 **Android 7.0–11 的实际配色**——`MinireadTheme` 的 `dynamicColor` 分支要求 `SDK_INT >= S`（API 31），`minSdk = 25`，所以 25–30 全部落到 `LightColorScheme` = 模板紫。
-  2. **`standard/res/values/colors.xml` 的 4 个 `flavor_*` 零引用**——全仓 grep 只在定义处出现，是死资源。
-  3. **应用图标背景 `#029888`** 是唯一"项目自己选的、用户可见"的颜色。
-- **建议**：用户已拍板**用 `#029888`（青绿）作为旧设备 fallback 品牌色**，本轮**未实施**（本轮只做测试 + 列表收敛）。后续单独一轮：`Color.kt` 换成基于 `#029888` 的 M3 色板（`primary` / `primaryContainer` / `onPrimary` 等成对给出，需满足 4.5:1 对比度），并删除死掉的 `flavor_*`。
-- **风险**：改 `Color.kt` 影响 standard **所有页面**（Android 7–11），需截图回归；**E-Ink 不受影响**（走 `EInkLightColorScheme`）。删除 `flavor_*` 前再 grep 一次确认零引用。
+- **现状**（2026-11-30 部分销账）：
+  1. **`Color.kt` 仍是 Compose 模板原封文件**（紫/粉），是 Android 7.0–11 的实际配色（`dynamicColor` 要求 API 31+，`minSdk = 25`）——**未实施换色**。
+  2. ~~`flavor_*` 死资源~~ ✅ **已删除**（standard/eink 的 colors.xml 5 色 + 双语 strings.xml 2 文案，2026-11-30）。
+  3. **应用图标背景 `#029888`** 是用户拍板的旧设备 fallback 品牌色。
+- **建议**：剩余工作仅 `Color.kt` 换成基于 `#029888` 的 M3 色板（`primary` / `primaryContainer` / `onPrimary` 等成对，满足 4.5:1）；`flavor_*` 清理已了结，勿重复。
+- **风险**：改 `Color.kt` 影响 standard 所有页面（Android 7–11），需截图回归；E-Ink 不受影响。
 
 ### D2 · `EInkConfig.Colors` 里有灰 ⏸ ☑
 - **位置**：`app/src/eink/java/com/i/miniread/eink/EInkConfig.kt` 的 `object Colors`：`Surface = #F5F5F5`、`Secondary = #757575`、`Divider = #BDBDBD`。
-- **现状**：这三个灰与「E-Ink 无灰底」红线（AGENTS §8 坑 18）**直接冲突**。好在**全仓只有 `FlavorUsageExample.kt` 引用**（示例文件，非主流程，且未被导航）——所以当前不影响真实界面。
-- **建议**：要么把 `Colors` 改成纯黑白，要么连 `FlavorUsageExample.kt` 一起删。**两个 flavor 的 `EInkConfig.kt` 是 §7 禁区，必须同名同签名**，改要成对改。
-- **风险**：禁区文件；`FlavorUsageExample` 若被删需确认无 import 引用。
+- **现状**（2026-11-30 部分销账）：这三个灰与「E-Ink 无灰底」红线（AGENTS §8 坑 18）**直接冲突**。~~唯一引用方 `FlavorUsageExample.kt` 已删除~~（2026-11-30），故 `Colors` 三色现在**全仓 0 引用**，不影响真实界面但也不再有任何用途。
+- **建议**：`EInkConfig.kt` 是 §7 禁区、两 flavor 必须同名同签名；如需消除死代码，须成对把 `Colors` 改成纯黑白或一并删除，**需单独授权**。
+- **风险**：禁区文件，改要成对改；当前 0 引用、无功能影响。
 
 ### D3 · `Shapes` 从未传给 `MaterialTheme` ⏸ ☑
 - **位置**：`ui/theme/Theme.kt` 的 `MaterialTheme(colorScheme = ..., typography = ...)` —— **没有 `shapes =`**。
@@ -112,9 +104,11 @@
 - **现状**：Manifest 未注册宿主 Activity；应用主题不支持 AppCompat，直接用会崩；`arrays.xml` 结构问题已在 1.0.1 修复（坑 2 已了结）。依赖虽标「未使用」，但 Fragment 仍 import `PreferenceFragmentCompat`，**删依赖会连带要求删 §7 禁区文件**。
 - **建议**：🔒 全部保持现状；新界面一律 Compose。
 
-### 3.3 `app/src/androidTest/` 空目录 ✅
-- **现状**：Git 不跟踪空目录，本机工作副本中未检出该目录，**不存在可删除的对象**。
-- **建议**：保持「测试全部在 `test/`」约定；⚠️ 不要为补齐目录而新建。
+### 3.3 `app/src/androidTest/` UI 冒烟测试（`ListItemSmokeTest`）✅
+- **位置**：`app/src/androidTest/java/com/i/miniread/ui/ListItemSmokeTest.kt`（2026-11-21 起）。
+- **现状**：`androidTest/` **已有 UI 冒烟测试，共 5 例**——三个列表项渲染 / 点击 + 排版面板六段存在 + `+/−` 字形存在。纯 JVM 单测仍在 `app/src/test/`（禁 `android.*` / Robolectric）；两者分工不同，旧的「测试全在 `test/`」口径已作废。
+- **跑法**：`./gradlew connectedStandardDebugAndroidTest`。⚠️ 该仪器测试**需要 `~/.android/debug.keystore`（及 `.lock`）的文件访问**，沙箱默认会拒，须显式放开。
+- **建议**：只登记、保持现状。⚠️ UI 测试里不要写死中英文案（跟随设备语言，本机模拟器为英文），一律 `context.getString(R.string.xxx)`；不要用 `assertIsDisplayed()` 断言面板内容（面板超一屏 + 强制绘制，易触发 `ReferenceQueueDaemon ... HardwareRenderer` 超时）。细则见 AGENTS.md §0.2 / §3 / §8 坑 6。
 
 ### 3.4 已知限制 / 未来改进（产品路线，不排期）✅
 - **位置**：`CHANGELOG.md` `[1.0.0]` Known Limitations、`README.md`「未来改进」、`RELEASE_NOTES.md`「已知限制」、`doc/BUILD_FLAVORS_GUIDE.md` Q5、`app/src/eink/.../EInkUtils.kt` 注释。
@@ -131,4 +125,4 @@
 
 - **C1 · 「删 assets 属公开改动需单独授权」**：来源为会话用户指令；仓库内检索不到对应条款（AGENTS §9 / §10.1 只覆盖推送 / tag / Release / 回退 jj）。B2 已按此写作前置条件。若要成为仓库规则，需在 AGENTS.md 补一条并同步 `doc/VC_WORKFLOW.md`。
 - **C2 · `.workbuddy/memory/MEMORY.md` 的「遗留 / 未修」清单**：来源为本机私有目录（已被 gitignore、非仓库文档）。所列项（NavHost 未传 transition、部分 `LazyColumn` 缺 key、`MinifluxViewModel` 无 `isLoading`、`EInkConfig.getAnimationSpec()` 未被使用、`localizePublishTime` 的 API 下限、组合体内每帧调 `setCurrentEntryList`、KDoc / 测试夹具残留具体域名等）**部分在源码中有痕迹**，但「700ms 默认淡变」「缺 key」「可能崩」等结论仅见于该私有文件，**仓库文档未登记为技术债**。如要立项，需先取得仓库内可引用的证据（设备实测或依赖源码）。
-- **C3 · 已核对、不属于本节者**：`AGENTS.md` §8 坑 1/3/4/5/6/20、`reloadArticleContent` 空壳、`CategoryListScreen` 的 `unreadCount` 重复、reader-header TODO、刷新视图注释——**全部已在仓库文件中有记录**，已分别归入 A1 / A2 / A3 / B1 / B2 / B3 / B4 / §3.2 / §3.3。
+- **C3 · 已核对、不属于本节者**：`AGENTS.md` §8 坑 1/3/6/20（坑 4/5 已于 2026-11-30 消除）、`reloadArticleContent` 空壳、`CategoryListScreen` 的 `unreadCount` 重复、reader-header TODO、刷新视图注释——**全部已在仓库文件中有记录**，已分别归入 A1 / B1 / B2 / B3 / B4 / §3.2 / §3.3（A2/A3 已销账）。

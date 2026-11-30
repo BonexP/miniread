@@ -200,7 +200,7 @@ adb install -r app/build/outputs/apk/eink/debug/app-eink-debug.apk
 #### 2. Release 构建 (`.github/workflows/release.yml`)
 
 **触发条件：**
-- 推送带 `v*` 前缀的 tag（例如 `v1.2.2`；`<tag>` 用实际版本号替换）
+- 推送带 `v*` 前缀的 tag（例如 `vX.Y.Z`；`<tag>` 用实际版本号替换）
 
 **构建内容：**
 - Standard Release APK（已签名）
@@ -220,7 +220,7 @@ adb install -r app/build/outputs/apk/eink/debug/app-eink-debug.apk
 ### 创建 Release
 
 ```bash
-# 1. 打上版本标签（附注 tag；把 vX.Y.Z 换成 appVersionName，例如 v1.2.2）
+# 1. 打上版本标签（附注 tag；把 vX.Y.Z 换成 appVersionName）
 git tag -a vX.Y.Z -m "MiniRead X.Y.Z — <本版要点>"
 
 # 2. 推送标签到 GitHub（🚫 推送 / 打 tag 前须取得用户明确授权，见 AGENTS.md §9）

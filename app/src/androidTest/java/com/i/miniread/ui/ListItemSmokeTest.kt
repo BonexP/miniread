@@ -191,7 +191,11 @@ class ListItemSmokeTest {
                 )
             }
         }
-        composeTestRule.onAllNodesWithText("+").assertCountEquals(4)
-        composeTestRule.onAllNodesWithText("−").assertCountEquals(4)
+        // 字形必须与生产一致：生产走 stringResource(reader_typography_symbol_*)，
+        // 测试也用 context.getString 取当前设备语言下的资源值（L-05）。
+        val plusSymbol = ctx.getString(R.string.reader_typography_symbol_increase)
+        val minusSymbol = ctx.getString(R.string.reader_typography_symbol_decrease)
+        composeTestRule.onAllNodesWithText(plusSymbol).assertCountEquals(4)
+        composeTestRule.onAllNodesWithText(minusSymbol).assertCountEquals(4)
     }
 }

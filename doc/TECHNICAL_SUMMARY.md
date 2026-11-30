@@ -1,6 +1,6 @@
 # 技术实现总结
 
-> **L2 参考**（创建于 2025-10 flavor 合并期，2026-11-13 复核）。本文是当时的架构与构建配置快照；**现行硬约束以 [AGENTS.md](../AGENTS.md) §6 为准**，构建命令以 [QUICK_BUILD_REFERENCE.md](./QUICK_BUILD_REFERENCE.md) 为准。⚠️ 文中 flavor 级 `versionNameSuffix` 示范已过期（现仅 debug buildType 允许 `-debug`），勿照抄。
+> **L2 参考**（创建于 2025-10 flavor 合并期，2026-11-13 复核；2026-11-30 补注）。本文是当时的架构与构建配置快照；**现行硬约束以 [AGENTS.md](../AGENTS.md) §6 为准**，构建命令以 [QUICK_BUILD_REFERENCE.md](./QUICK_BUILD_REFERENCE.md) 为准。⚠️ 文中 flavor 级 `versionNameSuffix` 示范已过期（现仅 debug buildType 允许 `-debug`），勿照抄。⚠️ 文中的 `flavor_*` 颜色/字符串资源与 `example/FlavorUsageExample.kt` 已于 **2026-11-30 删除**，相关目录树/代码块仅作历史架构理解，勿照抄或据其判断现状。
 
 ## 文档说明
 
@@ -932,7 +932,7 @@ val drawable = ContextCompat.getDrawable(context, R.drawable.icon)
 
 ```kotlin
 // 1. 使用语义化版本：唯一来源是 app/build.gradle.kts 顶部的
-//    appVersionName / appVersionCode（当前 1.2.2 / 122），
+//    appVersionName / appVersionCode（当前 1.3.0 / 130），
 //    versionName / versionCode 直接引用这两个 extra 值；
 //    不要给 flavor 或 release 加 versionNameSuffix（仅 debug 允许 -debug）。
 versionName = appVersionName

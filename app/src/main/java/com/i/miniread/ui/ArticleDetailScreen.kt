@@ -86,6 +86,7 @@ import com.i.miniread.util.InterceptionRuntime
 import com.i.miniread.util.DataStoreManager
 import com.i.miniread.util.ReaderThemeResolver
 import com.i.miniread.util.ReaderTypography
+import com.i.miniread.util.ReadingPositionPolicy
 import com.i.miniread.util.ReadingPositionResolver
 import com.i.miniread.util.ScrollSnapshot
 import com.i.miniread.viewmodel.MinifluxViewModel
@@ -568,8 +569,8 @@ fun ArticleWebView(
      */
     fun recordScrollPosition(view: WebView, force: Boolean = false) {
         val snapshot = measureScrollSnapshot(view)
-        if (snapshot.contentHeight <= 0 || snapshot.viewportHeight <= 0) return
-        if (force && snapshot.scrollY <= 0) return
+        // 纯判定抽到 util/ReadingPositionPolicy（H-02），行为与原来的两条早退完全一致。
+        if (!ReadingPositionPolicy.shouldSaveScrollSnapshot(snapshot, force)) return
 
         val nowMs = SystemClock.uptimeMillis()
         if (!force) {
@@ -802,7 +803,9 @@ fun ArticleWebView(
     LaunchedEffect(pageLoadTick, typography) {
         if (pageLoadTick == 0 || released) return@LaunchedEffect
 
-        val isNewPage = pageLoadTick != lastAppliedTypoPageLoadTick
+        val isNewPage = ReadingPositionPolicy.isFirstTypographyApplication(
+            pageLoadTick, lastAppliedTypoPageLoadTick
+        )
         lastAppliedTypoPageLoadTick = pageLoadTick
 
         // 取「改动前」的落点：调节会重排文档，必须按新文档高度重新换算
@@ -842,7 +845,10 @@ fun ArticleWebView(
     LaunchedEffect(pageLoadTick, sizeSignature) {
         if (pageLoadTick == 0) return@LaunchedEffect   // 页面尚未 onPageFinished
 
-        val isPageLoadEvent = pageLoadTick != lastHandledPageLoadTick
+        // 只搬判定，不改调用时序；Effect key 仍只有 pageLoadTick + sizeSignature（坑 13）。
+        val isPageLoadEvent = ReadingPositionPolicy.isPageLoadEvent(
+            pageLoadTick, lastHandledPageLoadTick
+        )
         if (isPageLoadEvent) {
             lastHandledPageLoadTick = pageLoadTick     // 真·加载事件 → 走下面的恢复兜底
         } else {

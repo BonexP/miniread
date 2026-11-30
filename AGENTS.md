@@ -37,7 +37,7 @@
 
 | 主题 | 不可改的红线 |
 | --- | --- |
-| 版本号 | 唯一来源 `app/build.gradle.kts` 的 `appVersionName` / `appVersionCode`（当前 **1.2.2 / 122**）；**禁止** flavor 或 release 加 `versionNameSuffix`，仅 debug 允许 `-debug` |
+| 版本号 | 唯一来源 `app/build.gradle.kts` 的 `appVersionName` / `appVersionCode`（当前 **1.3.0 / 130**）；**禁止** flavor 或 release 加 `versionNameSuffix`，仅 debug 允许 `-debug` |
 | 文案 | 所有用户可见文案（含 `contentDescription` / Snackbar / Toast / 对话框）走 `res/values`（英）+ `res/values-zh`（中），两文件 key 逐字一致；**禁止 Kotlin 硬编码**；`stringResource()` 只能在 `@Composable` 作用域；不要定义 `app_name` |
 | E-Ink 底栏 | `BottomAppBar` 必须 `Modifier.height(48.dp)` + `tonalElevation = 0.dp` + `contentPadding`（回归点 `3707759`） |
 | 阅读页视口 | `template.html` 必须保留 `<meta name="viewport" content="width=device-width, initial-scale=1">` 与 `html { font-size: 6.4px; }`；`tablet_styles.css` **无条件注入**，媒体查询带 `(min-width:600px) and (min-height:480px)` / `840px` 高度守卫 |
@@ -50,7 +50,7 @@
 | 提示条 | 不要直接 `SnackbarHost(hostState)`（M3 默认反色 `InverseSurface`）；统一走 `ui/MinireadSnackbarHost.kt`；E-Ink 自绘 `Surface(RectangleShape, White, 0.dp, 0.dp, BorderStroke(2.dp, Black))` |
 | 星标 | `Icons.Outlined.Star` 是实心；用 `Icons.Outlined.StarBorder`（来自 `material-icons-extended`，**版本由 Compose BOM 托管，不要写 version**）；**不要**自造 drawable |
 | 存储 / 架构 | `DataStoreManager` 是唯一门面、**公开签名不可改**；token 走 `SecureTokenStore`；无 DI、无 Repository；flavor 差异用编译期同名文件替换 + `BuildConfig.IS_EINK` |
-| 测试 | 纯逻辑抽 `util/` 并配纯 JVM 单测（禁 `android.*` / Robolectric）；两 workflow 都跑 `testStandardDebugUnitTest` + `testEinkDebugUnitTest`（当前 **241 例**）；纯 JVM 测试全在 `app/src/test/`。**另有 UI 冒烟测试**在 `app/src/androidTest/`（`ListItemSmokeTest`，5 例：三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在），跑法是 `connectedStandardDebugAndroidTest`——**它需要 `~/.android/debug.keystore`，沙箱下必须放开文件访问**。⚠️ UI 测试里**不要写死中英文案**（仪器测试跟随设备语言，本机模拟器是英文），一律用 `context.getString(R.string.xxx)`；**不要用 `assertIsDisplayed()`** 断言面板内容（面板超一屏 + 会强制绘制，在模拟器上易触发 `ReferenceQueueDaemon ... HardwareRenderer` 超时） |
+| 测试 | 纯逻辑抽 `util/` 并配纯 JVM 单测（禁 `android.*` / Robolectric）；两 workflow 都跑 `testStandardDebugUnitTest` + `testEinkDebugUnitTest`（当前 **250 例**）；纯 JVM 测试全在 `app/src/test/`。**另有 UI 冒烟测试**在 `app/src/androidTest/`（`ListItemSmokeTest`，5 例：三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在），跑法是 `connectedStandardDebugAndroidTest`——**它需要 `~/.android/debug.keystore`，沙箱下必须放开文件访问**。⚠️ UI 测试里**不要写死中英文案**（仪器测试跟随设备语言，本机模拟器是英文），一律用 `context.getString(R.string.xxx)`；**不要用 `assertIsDisplayed()`** 断言面板内容（面板超一屏 + 会强制绘制，在模拟器上易触发 `ReferenceQueueDaemon ... HardwareRenderer` 超时） |
 | 发布 / VCS | 🚫 **推送远程 / 打 tag / 建 Release 每次需用户明确授权**；tag 归 git（附注）；提交走 jj；**凡执行 git 写操作先 `git switch main`**；必须保留仓库级 `working-copy.eol-conversion = "input-output"` |
 
 ---
@@ -90,7 +90,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 
 ### 版本号唯一来源
 
-- **唯一来源**：`app/build.gradle.kts` 顶部的 `appVersionName` / `appVersionCode`（当前 **1.2.2 / 122**）。
+- **唯一来源**：`app/build.gradle.kts` 顶部的 `appVersionName` / `appVersionCode`（当前 **1.3.0 / 130**）。
 - 不要在别处硬编码版本；`versionName` / `versionCode` 直接引用这两个 extra 值。
 
 ---
@@ -116,7 +116,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 
 | 文件 | 触发 | 行为 |
 | --- | --- | --- |
-| `.github/workflows/build.yml` | push / PR 到 `main`、`develop`（+ 手动 dispatch） | 跑 `testStandardDebugUnitTest testEinkDebugUnitTest`，再出 **两个 debug APK** 并上传 artifact |
+| `.github/workflows/build.yml` | push / PR 到 `main`、`develop`（+ 手动 dispatch） | 跑双 flavor 单测 + 双 flavor lint + 出两个 debug APK 上传；PR 另跑两个 release 验证 R8/资源收缩；手动 dispatch 起 AVD 跑 `connectedStandardDebugAndroidTest`（5 例 UI 冒烟） |
 | `.github/workflows/release.yml` | 推 `v*` tag | 跑同样两个单测，解码 keystore，出 **两个 release APK**，重命名为 `MiniRead-<flavor>-<tag>.apk` 并发布 GitHub Release |
 
 ---
@@ -130,7 +130,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 | `main` | 共享代码与资源；39 个 `.kt`（含 `util/ReaderTypography.kt`、`ui/ReaderTypographyPanel.kt`）+ `res/` + `assets/` |
 | `standard` | 2 个 `.kt`（`eink/EInkConfig.kt`、`eink/EInkUtils.kt` 的标准版空实现）+ `res/values*/` |
 | `eink` | 2 个 `.kt`（同名文件的墨水屏实现）+ `res/values*/` |
-| `test` | 纯 JVM 单测（15 个文件 / **241 个用例**）；禁用 `android.*` / Robolectric |
+| `test` | 纯 JVM 单测（16 个文件 / **250 个用例**）；禁用 `android.*` / Robolectric |
 | `androidTest` | **UI 冒烟测试**（`ui/ListItemSmokeTest.kt`，5 例）：三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在。跑 `connectedStandardDebugAndroidTest` |
 
 ### `app/src/main/java/com/i/miniread/` 包职责
@@ -139,7 +139,6 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 | --- | --- |
 | `MainActivity.kt`、`SettingsFragment.kt` | Compose 宿主 + 导航；`SettingsFragment` 为历史遗留（当前无入口，见 §8 坑 1） |
 | `ui/` | 9 个 Screen（含 `HiddenSettingsScreen`、`SettingsHelpScreen`）+ 辅助文件（`FeedWhitelistPicker`、`SettingsHelpContent`、`MinireadSnackbarHost`）+ `ui/adaptive/`（平板适配）+ `ui/theme/`（配色 / 主题 / 字体） |
-| `ui/example/` | `FlavorUsageExample.kt`（flavor 用法示例，非主流程） |
 | `viewmodel/` | `MinifluxViewModel.kt`（唯一 ViewModel） |
 | `network/` | `MinifluxApi.kt`（Retrofit 接口 + 数据类 + `RetrofitInstance`） |
 | `util/` | 纯逻辑与存储门面：`DataStoreManager`、`SecureTokenStore`、`InterceptionConfig` / `InterceptionSettings` / `InterceptionRuntime`、`DomainHelper`、`FeedSorter`、`TimeWindow`、`ReadingPosition`、`ReaderTheme`（E-Ink 主题判据）、`ArticleHtml`（正文 HTML 组装）、`FeedSelection`、`InterceptionDiagnostics`、`InterceptionClipboardFormat`、`InterceptionExamples`、`ReaderTypography`（阅读排版纯逻辑 + Codec） |
@@ -179,7 +178,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 | `ui/` | 9 个 Screen | `Login` / `FeedList`（排序编辑、标记已读对话框）/ `CategoryList` / `EntryList`（按 feed 或 category）/ `TodayEntryList`（最近 24h）/ `SubFeed`（某分类下的订阅源）/ `ArticleDetail`（WebView 容器 + 底部操作栏，注入 `assets/` 的 HTML/CSS、阅读位置写入与恢复、`shouldInterceptRequest` 拦截点）/ `HiddenSettings`（连点顶栏标题 7 次进入）/ `SettingsHelp`（纯说明，不改配置）。 |
 | `ui/` 辅助 | `FeedWhitelistPicker` / `SettingsHelpContent` / `MinireadSnackbarHost` | 弹窗多选、帮助页元数据（**只放资源 id**）、全应用统一提示条。 |
 | `ui/adaptive/`、`ui/theme/` | `AdaptiveLayout.kt`（`AdaptiveLayoutHelper`：`isTablet` / `isLandscape` / `shouldUseNavigationRail` / `getContentMaxWidth`）、`NavigationRail.kt`（`AppNavigationRail`）、`Color.kt` / `Theme.kt` / `Type.kt` | 平板适配已完工（§7 禁区，非必要不改）。 |
-| `viewmodel/` | `MinifluxViewModel.kt` | `AndroidViewModel`：全部 API 调用 + LiveData 状态（feeds/entries/categories/userInfo/unread 计数/selectedEntry）、已读 / 收藏 / 翻篇 / 排序。末尾 `FeedListViewModel` **疑似死代码**（§8 坑 5）。 |
+| `viewmodel/` | `MinifluxViewModel.kt` | `AndroidViewModel`：全部 API 调用 + LiveData 状态（feeds/entries/categories/userInfo/unread 计数/selectedEntry）、已读 / 收藏 / 翻篇 / 排序。 |
 | `network/` | `MinifluxApi.kt` | `interface MinifluxApi`（所有 `v1/...` 接口）+ 数据类 `Feed` / `Entry` / `Category` / `EntriesResponse` / `UserInfo` / `Icon` 等 + `object RetrofitInstance`（`initialize(baseUrl)` / `api`）。 |
 | `util/` | 见 §3 | 关键约束：`DataStoreManager` **公开签名不可改**；`InterceptionClipboardFormat` 的 4 行 `key=value` **格式不得变动**（DataStore 被备份规则排除，这是唯一跨设备备份手段）；`InterceptionExamples` **不存任何硬编码地址**；`InterceptionDiagnostics` 切分只能调 `InterceptionSettingsCodec.splitEntries`，`validCount` 与 `isActive` 已由单测锁死。 |
 | flavor 专属 | `standard` / `eink` 的 `eink/EInkConfig.kt`、`EInkUtils.kt` | 标准版空实现（`DISABLE_ANIMATIONS = false`、`isEInkDevice() = false`）；墨水屏实现（黑白配色、`snap()` 动画、基于厂商 / 型号关键字的启发式判断）。**两 flavor API 必须同名同签名**（§7）。 |
@@ -244,8 +243,8 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 1. **`SettingsFragment` 无任何入口**：Manifest 未注册宿主 Activity；应用主题是 platform 的 `android:Theme.Material.Light.NoActionBar`，**不支持 AppCompat**——直接用它做设置页会崩。新界面一律用 Compose。
 2. `res/values/arrays.xml` 结构原先非法，会让 `ListPreference` 拿到空列表（已修复为合法 `<item>` 结构，数组名不变）。
 3. `app/proguard-rules.pro` 中 keep 了**不存在的**包 `com.i.miniread.model.**`（数据模型实际都在 `network/` 包）。⚠️ 删任何规则前先核对当前文件：v1.2.1 已删过 3 条**全量** Compose keep，其下四组细分 keep 保留。改动必须回归 **release 包体 + 定向拦截 + 图片加载**（坑 10）。
-4. `network/MinifluxApi.kt` 有**两个 `deleteFeed` 重载**（`Int` 返回 `Void`、`Long` **无返回类型**）。改动时注意区别。
-5. `viewmodel/MinifluxViewModel.kt` 末尾的 `FeedListViewModel` **疑似死代码**：`async` 结果未被使用，且未被任何 UI 引用；删除前先 `grep` 全仓确认 0 引用。
+4. ✅ **已消除**（原「`network/MinifluxApi.kt` 两个 `deleteFeed` 重载」）：无调用的 `Long` 重载已删除，现仅 `Int` 版本；保留编号以免 L2 文档引用漂移。
+5. ✅ **已消除**（原「`viewmodel/MinifluxViewModel.kt` 末尾 `FeedListViewModel` 疑似死代码」）：`FeedListViewModel` / `FeedState` / `FeedWithUnreadCount` 连同 `fetchFeedCounters()` 已删除；保留编号以免 L2 文档引用漂移。
 6. **`app/src/androidTest/` 已有 UI 冒烟测试**（`ui/ListItemSmokeTest.kt`，2026-11-21 起）：纯 JVM 单测仍在 `app/src/test/`（禁 `android.*` / Robolectric），UI 测试单独跑 `connectedStandardDebugAndroidTest`。⚠️ 跑它需要放开对 `~/.android/debug.keystore(.lock)` 的文件访问，沙箱默认会拒。
 7. **NavHost 已合并为一份**（✅ 2026-10-13 修复）：此前 rail / 手机各一份逐字相同的副本，分处 `if/else` 两分支 → 竖横屏切换销毁重建整个内容子树（WebView 重建、页面重载、滚动位置丢失、卡顿）。现为**单一 NavHost**，`if` 只切 `AppNavigationRail`。⚠️ **不要改回 if/else 两份**；加路由只需改一处。
 8. `ui/ArticleDetailScreen.kt` 的 `BottomAppBar` **必须**在 E-Ink 下显式传 `Modifier.height(48.dp)` + `tonalElevation = 0.dp` + `contentPadding`，否则回落 Material3 默认 80dp + 系统栏 inset + Level2 灰底（历史回归点：提交 `3707759`，随 v0.3.4 发布）。
@@ -294,8 +293,8 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 ## 9. 发布流程
 
 1. 确认 `main` 上版本号（`app/build.gradle.kts` 的 `appVersionName` / `appVersionCode`）已更新。
-2. 打 tag 并推送（`v*`，如 `v1.2.2`）→ 触发 `.github/workflows/release.yml`。该 workflow 只用 `github.ref_name`，**不依赖附注 tag**。
-   ⚠️ **tag 由 git 打与推**（附注 tag，与 `v1.0.0`~`v1.2.2` 一致），命令见 §10.2。用 jj 推 tag 有 `stale info` 前置要求且会把附注降级，见 §10.1 第 4 条。
+2. 打 tag 并推送（`v*`，如 `v1.3.0`）→ 触发 `.github/workflows/release.yml`。该 workflow 只用 `github.ref_name`，**不依赖附注 tag**。
+   ⚠️ **tag 由 git 打与推**（附注 tag，与 `v1.0.0`~`v1.3.0` 一致），命令见 §10.2。用 jj 推 tag 有 `stale info` 前置要求且会把附注降级，见 §10.1 第 4 条。
 3. CI 产出 `MiniRead-standard-<tag>.apk` / `MiniRead-eink-<tag>.apk` 并发布 GitHub Release。
 4. 本地无 keystore 时 release 回退 debug 签名，**仅用于本地回归**；正式发布走 CI（由 secrets 提供 keystore）。
 
@@ -316,7 +315,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 1. ⚠️ **必须保留仓库级配置 `working-copy.eol-conversion = "input-output"`**（**不在 `.jj/` 内**：jj 0.38 起移出仓库，实际存于 `%APPDATA%\jj\repos\<config-id>\config.toml`，`<config-id>` 即 `.jj/repo/config-id` 的内容，本仓库当前为 `56a476adacc04af8cabf`）。自查：`jj config path --repo` 打印该路径、`jj config list --repo` 含该项；改配置用 `jj config edit --repo`，**不要**去 `.jj/repo/` 下找 `config.toml`。本机 `core.autocrlf=true`（磁盘 CRLF / 仓库 LF），该项**默认 `none`**：缺失时 `jj st` 会把 **115 个文件**全判为已修改（纯行尾差异），且 `gradlew` 有被写成 CRLF 的风险（破坏 Linux CI）。**重建 `.jj` 会生成新 config-id → 配置必然丢失**；换机器同理。重设并强制重读一次：`jj config set --repo working-copy.eol-conversion input-output` + `jj restore`（仅需一次）。修复后磁盘字节**零改动**。**不要**用 `git add --renormalize` 或新增 `.gitattributes` 绕过（jj 不读它）。
 2. ⚠️ **发布 tag 归 git，jj 只读**：实测 `v1.0.0`~`v1.0.3` 在 jj 侧全部 `tracked=false`，是既有常态。建 / 移 / 删 / 推 tag 一律用 git；jj 侧只需推送后 `jj git fetch` 让 tag 可见。若坚持用 jj 推 tag，未先 fetch 会失败（`stale info`）；`--force` **不是**合法参数。不对称提示：**bookmark 重写后会自动 force-push，tag 不会**。
 3. ⚠️ **jj 改写 `@`（`jj commit` / `jj edit` 等）会把 git 的 HEAD 置于 detached 状态** → 此时 `git fetch && git merge --ff-only origin/main` 会**静默失效**（只移动游离 HEAD，`refs/heads/main` 不前进）。**凡要执行写操作的 git 命令，先 `git switch main`**；`git log/diff/show/status` 等只读命令不受影响。实测 `git switch main` 之后不会被再次 detach——正确说法是「**每次 jj 改写 `@` 之后重新挂回一次**」。
-4. **tag 归 git 独占**：`git tag -a` / `-d` / `-f` / `push` 是唯一路径（本仓库 `v1.0.0`~`v1.2.2` 均为附注 tag）。**禁止**用 `jj tag set` 动发布 tag（只能产轻量 tag，会把附注降级）；也**避免** `jj git push --all`（会把 `tracked=false` 的历史 tag 纳入候选）。发布链路不依赖附注 tag（`release.yml` 只用 `github.ref_name`），附注仅用于把发布说明写进注记。
+4. **tag 归 git 独占**：`git tag -a` / `-d` / `-f` / `push` 是唯一路径（本仓库 `v1.0.0`~`v1.3.0` 均为附注 tag）。**禁止**用 `jj tag set` 动发布 tag（只能产轻量 tag，会把附注降级）；也**避免** `jj git push --all`（会把 `tracked=false` 的历史 tag 纳入候选）。发布链路不依赖附注 tag（`release.yml` 只用 `github.ref_name`），附注仅用于把发布说明写进注记。
 5. **推送远程、打 / 移动 / 删除 tag、创建 Release 属公开不可逆动作**，每次均需用户明确授权（同 §9）。清理上游已消失的本地分支同理，且**必须先确认已完全合并**（见 §10.3）。
 
 ### 10.2 常用命令

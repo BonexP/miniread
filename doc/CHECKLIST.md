@@ -1,6 +1,6 @@
 # Build Flavors 实施检查清单
 
-> **L2 参考**（原写于 2025-10 flavor 合并期，2026-11-13 复核）。清单中的配置示范以当时的代码为准；**现行硬约束以 [AGENTS.md](../AGENTS.md) §6 为准**。⚠️ 特别注意：flavor 级 `versionNameSuffix` 现已**禁止**（见下方「构建配置」），仅 debug buildType 允许 `-debug`。
+> **L2 参考**（原写于 2025-10 flavor 合并期，2026-11-13 复核；2026-11-30 补注）。清单中的配置示范以当时的代码为准；**现行硬约束以 [AGENTS.md](../AGENTS.md) §6 为准**。⚠️ 特别注意：flavor 级 `versionNameSuffix` 现已**禁止**（见下方「构建配置」），仅 debug buildType 允许 `-debug`。⚠️「初始设置检查」里勾选的 `FlavorUsageExample.kt` 示例文件已于 **2026-11-30 删除**，该勾选项为历史记录，勿再据此寻找该文件。
 
 使用此清单确保 Build Flavors 正确实施和维护。
 
