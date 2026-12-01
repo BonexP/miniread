@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **APK 瘦身：不再打包未使用的字体与 `magick.css`**（2026-12-01，release 15.68MB → 5.78MB，-63%）。`app/build.gradle.kts` 新增 `androidResources { ignoreAssetsPatterns += listOf("magick.css", "*.ttf") }`，在 aapt 阶段把这些 asset 排除出包；**仓库文件一个不删**（`magick.css` 仍是 AGENTS §7 禁区资产，原样保留）。
-  - 实测四个变体（解包 APK 逐条目核对）：release **15.68MB → 5.78MB**（standard / eink 均 5.78MB）；debug 实测 **29.93MB**（排除前的 debug 包未留档，故只有排除后实测值）；`assets/fonts/*`（19 个 ttf，17.80MB）与 `assets/magick.css` 条目数均为 **0**；阅读页必需的 `custom.css` / `customdark.css` / `normalize.css` / `tablet_styles.css` / `template.html` **全部保留**。
+  - 实测四个变体（解包 APK 逐条目核对）：release **15.68MB → 5.78MB**（standard / eink 均 5.78MB）；debug **31.40MB → 19.29/19.30MB**（`clean` 后全量构建实测）。`assets/fonts/*`（19 个 ttf，17.80MB）与 `assets/magick.css` 条目数均为 **0**；阅读页必需的 `custom.css` / `customdark.css` / `normalize.css` / `tablet_styles.css` / `template.html` **全部保留**。⚠️ 中间一度把 debug 记成 29.93MB，那是增量缓存命中、字体仍在包内时的读数；**必须 `clean` 后测才准**。
   - 无运行期影响：注入式四份 CSS **0 处 `@font-face`**（「衬线」档用系统字体 `Georgia`）；`magick.css` 从不被读取，其 18 个 `.woff2` 引用本就无对应文件。
   - 双 flavor 单测 250 → **252 例**，新增 `AssetPackagingGuardTest`（2 例）：注入式 CSS 一旦出现 `@font-face` 即失败，防止「有人加字体却忘了删排除规则」导致静默回落系统字体（已实测会红、通过后还原）。
   - 文档同步：`AGENTS.md` §0.2/§3（测试数）、§7（禁区说明）、§8 坑 20（机制与联动项）、`TECH_DEBT.md` B2 销账。
