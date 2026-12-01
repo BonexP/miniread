@@ -1024,6 +1024,18 @@ fun interceptWebRequest(
     refererRules: List<Pair<String, String>>
 ): WebResourceResponse? {
     val url = request.url.toString()
+
+    // ⚠️ WebView 的子资源请求**不只有 http(s)**：`data:` URI（内联 base64 图片 / 样式）、
+    //    `blob:`、`file:`、`about:` 都会进到 shouldInterceptRequest。OkHttp 的
+    //    `HttpUrl` 只接受 http/https，其余 scheme 会抛 IllegalArgumentException。
+    //    这类请求**不需要**我们代发（没有跨域 Referer 问题），直接交回 WebView。
+    //    issue #41 真机日志：`GET data:text/html;charset=utf-8;base64,` → 每次都抛异常。
+    val scheme = request.url.scheme?.lowercase()
+    if (scheme != "http" && scheme != "https") {
+        Log.d(INTERCEPT_TAG, "跳过非 http(s) 请求，交回 WebView | scheme=$scheme | $url")
+        return null
+    }
+
     val referer = InterceptionConfig.refererFor(request.url.host, refererRules)
 
     return try {
