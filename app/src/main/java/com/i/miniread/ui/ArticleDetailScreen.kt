@@ -662,6 +662,20 @@ fun ArticleWebView(
                     return if (shouldInterceptRequests && request != null) {
                         interceptWebRequest(request, interceptionSettings.refererRules)
                     } else {
+                        // 不要静默走默认加载：拦截明明配置了却不生效时，这里却没有任何日志，
+                        // 排查时只能去翻配置猜测。只在**主文档**打一行，避免子资源刷屏。
+                        if (request != null && request.isForMainFrame) {
+                            Log.d(
+                                INTERCEPT_TAG,
+                                "拦截未启用，本次请求走默认加载 | " +
+                                    "enabled=${interceptionSettings.enabled} | " +
+                                    "active=${interceptionSettings.isActive} | " +
+                                    "domains=${interceptionSettings.targetDomains} | " +
+                                    "feedId=$feedId | " +
+                                    "whitelist=${interceptionSettings.feedIds} | " +
+                                    "baseUrl=${currentBaseUrl.ifEmpty { "-" }}"
+                            )
+                        }
                         super.shouldInterceptRequest(view, request)
                     }
                 }
