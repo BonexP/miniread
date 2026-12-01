@@ -37,7 +37,7 @@
 
 | 主题 | 不可改的红线 |
 | --- | --- |
-| 版本号 | 唯一来源 `app/build.gradle.kts` 的 `appVersionName` / `appVersionCode`（当前 **1.3.1 / 131**）；**禁止** flavor 或 release 加 `versionNameSuffix`，仅 debug 允许 `-debug` |
+| 版本号 | 唯一来源 `app/build.gradle.kts` 的 `appVersionName` / `appVersionCode`（当前 **1.4.0 / 140**）；**禁止** flavor 或 release 加 `versionNameSuffix`，仅 debug 允许 `-debug` |
 | 文案 | 所有用户可见文案（含 `contentDescription` / Snackbar / Toast / 对话框）走 `res/values`（英）+ `res/values-zh`（中），两文件 key 逐字一致；**禁止 Kotlin 硬编码**；`stringResource()` 只能在 `@Composable` 作用域；不要定义 `app_name` |
 | E-Ink 底栏 | `BottomAppBar` 必须 `Modifier.height(48.dp)` + `tonalElevation = 0.dp` + `contentPadding`（回归点 `3707759`） |
 | 阅读页视口 | `template.html` 必须保留 `<meta name="viewport" content="width=device-width, initial-scale=1">` 与 `html { font-size: 6.4px; }`；`tablet_styles.css` **无条件注入**，媒体查询带 `(min-width:600px) and (min-height:480px)` / `840px` 高度守卫 |
@@ -50,7 +50,7 @@
 | 提示条 | 不要直接 `SnackbarHost(hostState)`（M3 默认反色 `InverseSurface`）；统一走 `ui/MinireadSnackbarHost.kt`；E-Ink 自绘 `Surface(RectangleShape, White, 0.dp, 0.dp, BorderStroke(2.dp, Black))` |
 | 星标 | `Icons.Outlined.Star` 是实心；用 `Icons.Outlined.StarBorder`（来自 `material-icons-extended`，**版本由 Compose BOM 托管，不要写 version**）；**不要**自造 drawable |
 | 存储 / 架构 | `DataStoreManager` 是唯一门面、**公开签名不可改**（例外：2026-12-01 issue #37 经用户授权删除了两个零消费方 Flow）；token 走 `SecureTokenStore`；无 DI、无 Repository；flavor 差异用编译期同名文件替换 + `BuildConfig.IS_EINK` |
-| 测试 | 纯逻辑抽 `util/` 并配纯 JVM 单测（禁 `android.*` / Robolectric）；两 workflow 都跑 `testStandardDebugUnitTest` + `testEinkDebugUnitTest`（当前 **252 例**）；纯 JVM 测试全在 `app/src/test/`。**另有 UI 冒烟测试**在 `app/src/androidTest/`（`ListItemSmokeTest`，5 例：三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在），跑法是 `connectedStandardDebugAndroidTest`——**它需要 `~/.android/debug.keystore`，沙箱下必须放开文件访问**。⚠️ UI 测试里**不要写死中英文案**（仪器测试跟随设备语言，本机模拟器是英文），一律用 `context.getString(R.string.xxx)`；**不要用 `assertIsDisplayed()`** 断言面板内容（面板超一屏 + 会强制绘制，在模拟器上易触发 `ReferenceQueueDaemon ... HardwareRenderer` 超时） |
+| 测试 | 纯逻辑抽 `util/` 并配纯 JVM 单测（禁 `android.*` / Robolectric）；两 workflow 都跑 `testStandardDebugUnitTest` + `testEinkDebugUnitTest`（当前 **253 例**）；纯 JVM 测试全在 `app/src/test/`。**另有 UI 冒烟测试**在 `app/src/androidTest/`（`ListItemSmokeTest`，5 例：三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在），跑法是 `connectedStandardDebugAndroidTest`——**它需要 `~/.android/debug.keystore`，沙箱下必须放开文件访问**。⚠️ UI 测试里**不要写死中英文案**（仪器测试跟随设备语言，本机模拟器是英文），一律用 `context.getString(R.string.xxx)`；**不要用 `assertIsDisplayed()`** 断言面板内容（面板超一屏 + 会强制绘制，在模拟器上易触发 `ReferenceQueueDaemon ... HardwareRenderer` 超时） |
 | 发布 / VCS | 🚫 **推送远程 / 打 tag / 建 Release 每次需用户明确授权**；tag 归 git（附注）；提交走 jj；**凡执行 git 写操作先 `git switch main`**；必须保留仓库级 `working-copy.eol-conversion = "input-output"` |
 
 ---
@@ -90,7 +90,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 
 ### 版本号唯一来源
 
-- **唯一来源**：`app/build.gradle.kts` 顶部的 `appVersionName` / `appVersionCode`（当前 **1.3.1 / 131**）。
+- **唯一来源**：`app/build.gradle.kts` 顶部的 `appVersionName` / `appVersionCode`（当前 **1.4.0 / 140**）。
 - 不要在别处硬编码版本；`versionName` / `versionCode` 直接引用这两个 extra 值。
 
 ---
@@ -130,7 +130,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 | `main` | 共享代码与资源；39 个 `.kt`（含 `util/ReaderTypography.kt`、`ui/ReaderTypographyPanel.kt`）+ `res/` + `assets/` |
 | `standard` | `res/values*/`（flavor 专属资源；`java/` 下的 `eink/EInkConfig.kt`、`EInkUtils.kt` 已于 2026-12-01 删除，见 §7） |
 | `eink` | `res/values*/`（flavor 专属资源；`java/` 下的同名 `EInkConfig.kt`、`EInkUtils.kt` 已于 2026-12-01 删除，见 §7） |
-| `test` | 纯 JVM 单测（17 个文件 / **252 个用例**）；禁用 `android.*` / Robolectric |
+| `test` | 纯 JVM 单测（17 个文件 / **253 个用例**）；禁用 `android.*` / Robolectric |
 | `androidTest` | **UI 冒烟测试**（`ui/ListItemSmokeTest.kt`，5 例）：三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在。跑 `connectedStandardDebugAndroidTest` |
 
 ### `app/src/main/java/com/i/miniread/` 包职责

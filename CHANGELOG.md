@@ -7,12 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-01
+
 ### Changed
-- **APK 瘦身：不再打包未使用的字体与 `magick.css`**（2026-12-01，release 15.68MB → 5.78MB，-63%）。`app/build.gradle.kts` 新增 `androidResources { ignoreAssetsPatterns += listOf("magick.css", "*.ttf") }`，在 aapt 阶段把这些 asset 排除出包；**仓库文件一个不删**（`magick.css` 仍是 AGENTS §7 禁区资产，原样保留）。
-  - 实测四个变体（解包 APK 逐条目核对）：release **15.68MB → 5.78MB**（standard / eink 均 5.78MB）；debug **31.40MB → 19.29/19.30MB**（`clean` 后全量构建实测）。`assets/fonts/*`（19 个 ttf，17.80MB）与 `assets/magick.css` 条目数均为 **0**；阅读页必需的 `custom.css` / `customdark.css` / `normalize.css` / `tablet_styles.css` / `template.html` **全部保留**。⚠️ 中间一度把 debug 记成 29.93MB，那是增量缓存命中、字体仍在包内时的读数；**必须 `clean` 后测才准**。
-  - 无运行期影响：注入式四份 CSS **0 处 `@font-face`**（「衬线」档用系统字体 `Georgia`）；`magick.css` 从不被读取，其 18 个 `.woff2` 引用本就无对应文件。
-  - 双 flavor 单测 250 → **252 例**，新增 `AssetPackagingGuardTest`（2 例）：注入式 CSS 一旦出现 `@font-face` 即失败，防止「有人加字体却忘了删排除规则」导致静默回落系统字体（已实测会红、通过后还原）。
-  - 文档同步：`AGENTS.md` §0.2/§3（测试数）、§7（禁区说明）、§8 坑 20（机制与联动项）、`TECH_DEBT.md` B2 销账。
+- **APK 瘦身 63%：`assets/fonts/` 与 `magick.css` 从仓库删除**（issue #20）。release **15.68MB → 5.78MB**、debug **31.40MB → 19.29/19.30MB**（`clean` 后全量构建实测）。
+  - 删除依据两条硬证据：① `magick.css` 的 18 处 `@font-face` **全部指向 `.woff2`**，而 `fonts/` 下 **0 个 `.woff2`**（只有 `.ttf`）——引用本就一条都对不上；② 全仓无任何 Kotlin / CSS `@import` 读取它。可从 git `a18f20a` / `4aa903a` 恢复。
+  - 连带删除 `app/build.gradle.kts` 的 `androidResources.ignoreAssetsPatterns` 排除规则（文件已不存在，规则失去对象）。
+  - `AssetPackagingGuardTest` 改为 3 例：注入式 CSS 无 `@font-face`、`template.html` 无 `@font-face`，并新增**反向守卫**（`fonts/` 或 `magick.css` 被加回来即失败）。
+  - 「衬线」档继续走系统字体族 `Georgia`，观感不变。
+- **删除零引用死代码**（issue #32 / #35 / #37，约 325 行）：
+  - 两份 `EInkConfig.kt` + `EInkUtils.kt`（standard / eink 各一份，共 213 行）：全仓**零 import**，`EInkOptimized` / `isEInkDevice` / `optimizeTextRendering` / `refreshScreen` / `getAnimationSpec` / `Colors` / `RefreshMode` 等符号全部 0 引用。flavor 差异只剩 `BuildConfig.IS_EINK` + `res/values*/` 两条真实机制。
+  - `AdaptiveLayout.kt` **97 → 25 行**：删 `shouldUseTwoPane()` / `getContentMaxWidth()` / `NavigationType` / `ContentType` / `shouldUseNavigationRail()` 无参重载，以及随之成为孤儿的 `isTablet()` / `isLandscape()`。只剩 `shouldUseNavigationRail(windowSizeClass)`（`MainActivity` 的唯一调用点，判定语义逐字未变）。附带收益：`isTablet()` 用 `screenWidthDp >= 600` 会把手机横屏误判为平板（§8 坑 20），该误用源消失。
+  - `DataStoreManager.kt` **254 → 221 行**：删零消费方的 `getBaseUrlFlow()` / `getApiTokenFlow()`，及仅为它们服务的私有字段 `tokenSnapshot` 与其 5 处写入。**token 三步迁移逻辑控制流零变化**，四个公开方法签名逐字未变。
+- **文档口径校正**（issue #22–#31）：修正 10 处与代码不符的陈述——E-Ink 底栏 80dp→48dp（与 §8 坑 8 红线相反）、版本号 1.3.0→1.3.1（后随本版升至 1.4.0）、README「禁用汉堡菜单滑动」与「MD2 兼容回退」两条不存在的机制、`TECHNICAL_SUMMARY` 中不存在的 ksp 插件、`KNOWN_PITFALLS` 的正文 10dp padding、`ReaderTypographyPanel` 注释里的「18/21/23em」等。
+- **删除 3 个零引用构建脚本**（issue #33）：`build_test.sh` / `emergency_fix_test.sh` / `verify_build_config.sh`（234 行）。CI 与 `QUICK_BUILD_REFERENCE.md` 已完全覆盖；`doc/archive/` 里 11 处历史叙述按 L3「只读」原则原样保留。
+- **`ReaderTypographyPanel.kt` 去重 663 → 629 行**（issue #31 / #34）：抽出 `TypographyStepperRow`，`buttonShape` / `buttonBorder` / `buttonColors` 与 `−/值/+` 三段 Row 只定义一份。**48dp 触控与 `contentPadding = PaddingValues(0.dp)` 红线全保留**。
+
+### Fixed
+- **阅读页定向拦截的资源类型与字符集错位**（issue #41，真机验证）：
+  - `WebResourceResponse` 的 MIME 原先**写死 `text/html`**，图片 / CSS / 字体全部拿到错误类型；现在按 `Content-Type` → URL 扩展名 → `application/octet-stream` 依次判定。
+  - 第二参数是**字符集**，原先把响应头的 `Content-Encoding`（`gzip`/`br`）传了进去，与 OkHttp 已解压的明文字节不符；现在只取 `Content-Type` 的 charset。
+  - **二进制资源原先也被传 `utf-8`**，WebView 会走文本解码路径破坏字节；现在 `isTextualMime` 白名单外一律传 `null`。
+  - 非 2xx 与空 body 均 `close()` 后返回 `null` 交回 WebView（原先会泄漏连接）。
+  - **`data:` URI 导致每次打开文章抛 `IllegalArgumentException`**：WebView 的子资源请求包含 `data:`（内联 base64，以及 `loadDataWithBaseURL` 生成的正文本身），而 OkHttp 的 `HttpUrl` 只接受 http/https。原实现一直如此，但异常被 `catch` 静默吞掉。现在构造 `Request` 前检查 scheme，非 http(s) 直接返回 `null`。
+  - Referer 规则未命中时不再发**值为空**的 Referer 头（防热链 CDN 常因此 403，而绕过热链正是该函数的目的）。
+  - 新增 `InterceptWeb` 诊断日志（`mime` / `enc` / `len` / `referer`），以及拦截未启用时的一行说明（此前该路径完全静默，无法区分「配置没开」与「代码有问题」）。
+- **`MinifluxViewModel` 同一值通知两次**（issue #40）：三处 `_entries.value = x` 紧跟 `postValue(x)`，删掉前者。
+- **`markEntryAsRead` 实际调用 `markEntryAsUnread`**（issue #42）：Retrofit 接口方法重命名为语义中立的 `updateEntriesStatus`，两个 ViewModel 方法都调它、只改 `status` 值。
+
+### Removed
+- 零调用的 `clearReadingPosition()`（issue #39）、`DomainHelper` 两个便捷重载与 `InterceptionRuntime.isInterceptionActiveFor(feedId)`（issue #38）、`Feed` 的 `constructor(id: Int)` 与 `Category()` 空构造（issue #36，`fetchEntries` 改为直接收 `feedId`）。
+
+### Tests
+- 纯 JVM 单测 **252 → 253 例**（双 flavor 各跑一次；`AssetPackagingGuardTest` 2 → 3 例）。
+- 验证：`assembleStandardDebug` + `assembleEinkDebug` BUILD SUCCESSFUL；双 flavor 单测 **506 tests / 0 fail / 0 error**。
+
+### Docs
+- `AGENTS.md`：§3 / §4 / §7 中 `magick.css`、`EInkConfig`/`EInkUtils`、`AdaptiveLayoutHelper` 三处禁区与描述改为「已删除」；§0.2 的 `DataStoreManager` 签名限制加上本次授权破例的例外说明；§8 坑 16 / 坑 20 同步；版本号与测试数更新。
+- `TECH_DEBT.md`：B2 由「已销账」改写为「已彻底了结」（含两步过程与恢复步骤）；§3.1 禁区表同步。
+- `doc/KNOWN_PITFALLS.md`：坑 16 与 v5 待确认项②（正文 padding 4/6dp）同步。
+
+> ⚠️ **本版含破坏性变更**：删除了 `DataStoreManager` 的两个公开 Flow 与整个 `assets/fonts/` 目录。前者全仓零消费方，后者从未被注入读取，对运行时行为无影响。
 
 ## [1.3.1] - 2026-11-30
 
@@ -271,7 +306,8 @@ MiniRead 首个正式稳定版本。本次发布将版本语义修正为 SemVer 
 
 ---
 
-[Unreleased]: https://github.com/BonexP/miniread/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/BonexP/miniread/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/BonexP/miniread/releases/tag/v1.4.0
 [1.3.1]: https://github.com/BonexP/miniread/releases/tag/v1.3.1
 [1.3.0]: https://github.com/BonexP/miniread/releases/tag/v1.3.0
 [1.2.2]: https://github.com/BonexP/miniread/releases/tag/v1.2.2

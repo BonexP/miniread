@@ -2,8 +2,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.jetbrains.kotlin.android)
 }
-val appVersionName by extra("1.3.1")
-val appVersionCode by extra(131)
+val appVersionName by extra("1.4.0")
+val appVersionCode by extra(140)
 val debugVersionSuffix by extra("-debug")
 
 val keystorePath = System.getenv("KEYSTORE_FILE")
