@@ -1,17 +1,20 @@
 package com.i.miniread
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /**
- * 守卫 `app/build.gradle.kts` 的 `androidResources.ignoreAssetsPatterns = ["magick.css", "*.ttf"]`。
+ * 守卫「注入式 CSS 不引用任何字体文件」这条前提。
  *
- * 那条排除规则把 `assets/fonts/` 与 `magick.css` 从 APK 里剔掉（release 15.7MB → 5.8MB），
- * 前提是**注入式 CSS 不引用任何字体文件**。若有人给这几份表加 `@font-face` 却忘了同步删排除规则，
- * 运行期会静默回退系统字体、不报错——这里把它变成一条失败的测试。
+ * 背景：`assets/fonts/`（19 个 ttf，17.8MB）与 `magick.css` 已于 2026-12-01 从仓库删除
+ * （issue #20；`magick.css` 的 18 处 `@font-face` 全部指向 `.woff2`，而 `fonts/` 下 0 个 `.woff2`，
+ * 引用本就是对不上的死链）。这条删除的前提是**注入式四份 CSS 只用系统字体族**。
  *
- * ⚠️ 真要启用 NotoSerifSC（TECH_DEBT B2 方案 b）时：本测试与那条排除规则一起改。
+ * 若有人给这几份表加上 `@font-face`，字体会 404、运行期静默回退系统字体、不报任何错——
+ * 这里把它变成一条失败的测试。当时若确实要启用自定义字体（TECH_DEBT B2），
+ * 必须同时把字体文件放回 `assets/`，并改本测试为「断言字体文件确实存在」。
  */
 class AssetPackagingGuardTest {
 
@@ -37,11 +40,11 @@ class AssetPackagingGuardTest {
             val f = File(dir, name)
             assertTrue("$name 应存在于 ${dir.absolutePath}", f.isFile)
             val css = f.readText()
-            if (css.contains("@font-face") || css.contains("url(") && css.contains(".ttf")) name else null
+            if (css.contains("@font-face") || (css.contains("url(") && css.contains(".ttf"))) name else null
         }
         assertTrue(
-            "注入式 CSS 引用了字体文件，APK 排除规则（ignoreAssetsPatterns）会让它们 404：" +
-                " $offenders —— 要么删掉 @font-face，要么同步删除 build.gradle.kts 里的排除规则",
+            "注入式 CSS 引用了字体文件，但仓库里已无 assets/fonts/，运行期会 404 并静默回退系统字体：" +
+                " $offenders —— 要么删掉 @font-face，要么把字体文件放回 assets/ 并同步改本测试",
             offenders.isEmpty()
         )
     }
@@ -51,8 +54,26 @@ class AssetPackagingGuardTest {
         val f = File(assetsDir(), "template.html")
         assertTrue("template.html 应存在", f.isFile)
         assertTrue(
-            "template.html 引用了字体文件，会与 APK 排除规则冲突",
+            "template.html 引用了字体文件，但仓库里已无 assets/fonts/",
             !f.readText().contains("@font-face")
+        )
+    }
+
+    /**
+     * 反向守卫：删除已完成，字体目录与 `magick.css` 不应被无意中加回来。
+     *
+     * 真要重新引入自定义字体时删掉本测试（并按上一条注释同步改前两个测试）。
+     */
+    @Test
+    fun `deleted font assets stay deleted`() {
+        val dir = assetsDir()
+        assertFalse(
+            "assets/fonts/ 曾被删除（issue #20），又出现了；若非有意重新引入自定义字体，请删除它",
+            File(dir, "fonts").exists()
+        )
+        assertFalse(
+            "assets/magick.css 曾被删除（issue #20），又出现了；它含 18 处指向不存在 .woff2 的死链",
+            File(dir, "magick.css").exists()
         )
     }
 }

@@ -11,11 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 // DataStore 扩展属性
@@ -62,24 +58,11 @@ object DataStoreManager {
         }.first()
     }
 
-    fun getBaseUrlFlow(): Flow<String> {
-        return context.dataStore.data.map { preferences ->
-            preferences[KEY_BASE_URL] ?: ""
-        }
-    }
-
     // ApiToken 操作（加密存储，委托 SecureTokenStore；公开签名保持不变）
-
-    /**
-     * token 的内存快照（供 [getApiTokenFlow] 观察）。
-     * null = 尚未读取过；一旦有值，后续 set / 迁移 / clearAll 都会向订阅者推送新值。
-     */
-    private val tokenSnapshot = MutableStateFlow<String?>(null)
 
     suspend fun setApiToken(token: String) {
         // 写入加密存储（失败会抛出、调用方可见；此时旧明文保持不动，不会丢 token）
         SecureTokenStore.set(context, token)
-        tokenSnapshot.value = token
         // 清理 DataStore 中可能残留的旧明文 token，避免被云备份泄漏
         // （失败仅记录日志，下一次 getApiToken 会继续重试）
         removeLegacyTokenIfPresent()
@@ -92,7 +75,6 @@ object DataStoreManager {
             // 兜底清理：迁移若在「已写入加密存储、尚未删除旧明文」之间被中断（进程被杀 /
             // 系统回收），旧明文会永久残留 —— 每次读到加密值都补一次删除，失败下次再试。
             removeLegacyTokenIfPresent()
-            tokenSnapshot.value = encrypted
             return encrypted
         }
 
@@ -101,7 +83,6 @@ object DataStoreManager {
             preferences[KEY_API_TOKEN] ?: ""
         }.first()
         if (legacy.isEmpty()) {
-            tokenSnapshot.value = ""
             return ""
         }
 
@@ -109,24 +90,11 @@ object DataStoreManager {
         return try {
             SecureTokenStore.set(context, legacy)
             removeLegacyTokenIfPresent()
-            tokenSnapshot.value = legacy
             legacy
         } catch (e: Exception) {
             Log.e(TAG, "Token migration to encrypted store failed, keeping legacy value", e)
             legacy
         }
-    }
-
-    /**
-     * token 变化流：先发射当前值，之后随 [setApiToken] / 首次迁移 / [clearAll] 继续发射。
-     *
-     * 与旧实现（直接映射 DataStore 中的明文 key）语义对齐：订阅者拿到的是一条**持续**的流，
-     * 而不是「发射一次即结束」的快照。数据源是加密存储的内存快照 —— 应用内所有写入都必须
-     * 经过本对象，因此无需依赖 EncryptedSharedPreferences 的变更监听。
-     */
-    fun getApiTokenFlow(): Flow<String> = flow {
-        tokenSnapshot.value = getApiToken()        // 读盘（含一次性迁移兜底）并刷新快照
-        emitAll(tokenSnapshot.filterNotNull())     // 先补发当前值，再持续跟随后续变化
     }
 
     /**
@@ -249,6 +217,5 @@ object DataStoreManager {
         }
         // 同时清理加密存储中的 token
         SecureTokenStore.clear(context)
-        tokenSnapshot.value = ""
     }
 }

@@ -49,7 +49,7 @@
 | 设置页 | 编辑态必须 `rememberSaveable`；`shouldShowTopBar == false` 时 `contentWindowInsets = WindowInsets(0)`；选择器自绘 `Dialog` + `heightIn(max = 560.dp)` + `weight(1f, fill = false)`；帮助页用 `scrollToItem`（**不用** `animateScrollToItem`）；`?section=` 的 `navArgument` 必须 `defaultValue = ""` |
 | 提示条 | 不要直接 `SnackbarHost(hostState)`（M3 默认反色 `InverseSurface`）；统一走 `ui/MinireadSnackbarHost.kt`；E-Ink 自绘 `Surface(RectangleShape, White, 0.dp, 0.dp, BorderStroke(2.dp, Black))` |
 | 星标 | `Icons.Outlined.Star` 是实心；用 `Icons.Outlined.StarBorder`（来自 `material-icons-extended`，**版本由 Compose BOM 托管，不要写 version**）；**不要**自造 drawable |
-| 存储 / 架构 | `DataStoreManager` 是唯一门面、**公开签名不可改**；token 走 `SecureTokenStore`；无 DI、无 Repository；flavor 差异用编译期同名文件替换 + `BuildConfig.IS_EINK` |
+| 存储 / 架构 | `DataStoreManager` 是唯一门面、**公开签名不可改**（例外：2026-12-01 issue #37 经用户授权删除了两个零消费方 Flow）；token 走 `SecureTokenStore`；无 DI、无 Repository；flavor 差异用编译期同名文件替换 + `BuildConfig.IS_EINK` |
 | 测试 | 纯逻辑抽 `util/` 并配纯 JVM 单测（禁 `android.*` / Robolectric）；两 workflow 都跑 `testStandardDebugUnitTest` + `testEinkDebugUnitTest`（当前 **252 例**）；纯 JVM 测试全在 `app/src/test/`。**另有 UI 冒烟测试**在 `app/src/androidTest/`（`ListItemSmokeTest`，5 例：三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在），跑法是 `connectedStandardDebugAndroidTest`——**它需要 `~/.android/debug.keystore`，沙箱下必须放开文件访问**。⚠️ UI 测试里**不要写死中英文案**（仪器测试跟随设备语言，本机模拟器是英文），一律用 `context.getString(R.string.xxx)`；**不要用 `assertIsDisplayed()`** 断言面板内容（面板超一屏 + 会强制绘制，在模拟器上易触发 `ReferenceQueueDaemon ... HardwareRenderer` 超时） |
 | 发布 / VCS | 🚫 **推送远程 / 打 tag / 建 Release 每次需用户明确授权**；tag 归 git（附注）；提交走 jj；**凡执行 git 写操作先 `git switch main`**；必须保留仓库级 `working-copy.eol-conversion = "input-output"` |
 
@@ -128,8 +128,8 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 | source set | 内容 |
 | --- | --- |
 | `main` | 共享代码与资源；39 个 `.kt`（含 `util/ReaderTypography.kt`、`ui/ReaderTypographyPanel.kt`）+ `res/` + `assets/` |
-| `standard` | 2 个 `.kt`（`eink/EInkConfig.kt`、`eink/EInkUtils.kt` 的标准版空实现）+ `res/values*/` |
-| `eink` | 2 个 `.kt`（同名文件的墨水屏实现）+ `res/values*/` |
+| `standard` | `res/values*/`（flavor 专属资源；`java/` 下的 `eink/EInkConfig.kt`、`EInkUtils.kt` 已于 2026-12-01 删除，见 §7） |
+| `eink` | `res/values*/`（flavor 专属资源；`java/` 下的同名 `EInkConfig.kt`、`EInkUtils.kt` 已于 2026-12-01 删除，见 §7） |
 | `test` | 纯 JVM 单测（17 个文件 / **252 个用例**）；禁用 `android.*` / Robolectric |
 | `androidTest` | **UI 冒烟测试**（`ui/ListItemSmokeTest.kt`，5 例）：三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在。跑 `connectedStandardDebugAndroidTest` |
 
@@ -142,7 +142,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 | `viewmodel/` | `MinifluxViewModel.kt`（唯一 ViewModel） |
 | `network/` | `MinifluxApi.kt`（Retrofit 接口 + 数据类 + `RetrofitInstance`） |
 | `util/` | 纯逻辑与存储门面：`DataStoreManager`、`SecureTokenStore`、`InterceptionConfig` / `InterceptionSettings` / `InterceptionRuntime`、`DomainHelper`、`FeedSorter`、`TimeWindow`、`ReadingPosition`、`ReaderTheme`（E-Ink 主题判据）、`ArticleHtml`（正文 HTML 组装）、`FeedSelection`、`InterceptionDiagnostics`、`InterceptionClipboardFormat`、`InterceptionExamples`、`ReaderTypography`（阅读排版纯逻辑 + Codec） |
-| `eink/` | flavor 专属：`EInkConfig.kt`、`EInkUtils.kt`（`standard/` 与 `eink/` 各一份同名文件） |
+| `eink/` | ~~flavor 专属 `EInkConfig.kt` / `EInkUtils.kt`~~ ✅ 已于 2026-12-01 删除（全仓零 import、全部符号零引用，见 §7）；flavor 差异只剩 `BuildConfig.IS_EINK` + `res/values*/` |
 
 ### 「去哪找什么」索引
 
@@ -177,11 +177,11 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 | 顶层 | `SettingsFragment.kt` | `PreferenceFragmentCompat`，读 `res/xml/preferences.xml`。**当前无入口**，见 §8 坑 1。 |
 | `ui/` | 9 个 Screen | `Login` / `FeedList`（排序编辑、标记已读对话框）/ `CategoryList` / `EntryList`（按 feed 或 category）/ `TodayEntryList`（最近 24h）/ `SubFeed`（某分类下的订阅源）/ `ArticleDetail`（WebView 容器 + 底部操作栏，注入 `assets/` 的 HTML/CSS、阅读位置写入与恢复、`shouldInterceptRequest` 拦截点）/ `HiddenSettings`（连点顶栏标题 7 次进入）/ `SettingsHelp`（纯说明，不改配置）。 |
 | `ui/` 辅助 | `FeedWhitelistPicker` / `SettingsHelpContent` / `MinireadSnackbarHost` | 弹窗多选、帮助页元数据（**只放资源 id**）、全应用统一提示条。 |
-| `ui/adaptive/`、`ui/theme/` | `AdaptiveLayout.kt`（`AdaptiveLayoutHelper`：`isTablet` / `isLandscape` / `shouldUseNavigationRail` / `getContentMaxWidth`）、`NavigationRail.kt`（`AppNavigationRail`）、`Color.kt` / `Theme.kt` / `Type.kt` | 平板适配已完工（§7 禁区，非必要不改）。 |
+| `ui/adaptive/`、`ui/theme/` | `AdaptiveLayout.kt`（`AdaptiveLayoutHelper`：**只剩 `shouldUseNavigationRail(windowSizeClass)`** —— `isTablet` / `isLandscape` / `getContentMaxWidth` / `shouldUseTwoPane` 与 `NavigationType` / `ContentType` 两枚举已于 2026-12-01 删除，issue #35）、`NavigationRail.kt`（`AppNavigationRail`）、`Color.kt` / `Theme.kt` / `Type.kt` | 平板适配已完工（§7 禁区，非必要不改）。 |
 | `viewmodel/` | `MinifluxViewModel.kt` | `AndroidViewModel`：全部 API 调用 + LiveData 状态（feeds/entries/categories/unread 计数/selectedEntry）、已读 / 收藏 / 翻篇 / 排序。 |
 | `network/` | `MinifluxApi.kt` | `interface MinifluxApi`（所有 `v1/...` 接口）+ 数据类 `Feed` / `Entry` / `Category` / `EntriesResponse` 等 + `object RetrofitInstance`（`initialize(baseUrl)` / `api`）。 |
 | `util/` | 见 §3 | 关键约束：`DataStoreManager` **公开签名不可改**；`InterceptionClipboardFormat` 的 4 行 `key=value` **格式不得变动**（DataStore 被备份规则排除，这是唯一跨设备备份手段）；`InterceptionExamples` **不存任何硬编码地址**；`InterceptionDiagnostics` 切分只能调 `InterceptionSettingsCodec.splitEntries`，`validCount` 与 `isActive` 已由单测锁死。 |
-| flavor 专属 | `standard` / `eink` 的 `eink/EInkConfig.kt`、`EInkUtils.kt` | 标准版空实现（`DISABLE_ANIMATIONS = false`、`isEInkDevice() = false`）；墨水屏实现（黑白配色、`snap()` 动画、基于厂商 / 型号关键字的启发式判断）。**两 flavor API 必须同名同签名**（§7）。 |
+| flavor 专属 | ~~`standard` / `eink` 的 `eink/EInkConfig.kt`、`EInkUtils.kt`~~ | ✅ 已于 2026-12-01 删除（issue #32，零引用）。flavor 差异现只有两条真实机制：`BuildConfig.IS_EINK` 条件参数 + `res/values*/` 编译期同名资源替换。 |
 
 ---
 
@@ -227,9 +227,9 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 | 禁区 | 原因 |
 | --- | --- |
 | `util/InterceptionConfig.kt` 的判定语义（`contains` + 非空白保护） | 空串会让 `contains` 恒真 → "未配置" 变 "拦截一切"；非空白保护必须保留 |
-| `app/src/main/assets/magick.css` | 保留资产（当前无引用），不要删除。**注意**：自 2026-12-01 起它已被 `androidResources.ignoreAssetsPatterns` 排除出 APK（见 §8 坑 20），「不删文件」与「不打包」是两件事，不要为了省体积去删它 |
+| ~~`app/src/main/assets/magick.css`~~ | ✅ **已于 2026-12-01 删除（issue #20 结论）**，与 `assets/fonts/` 一并移除。删除依据：它从未被任何 Kotlin 读取注入；其 18 处 `@font-face` 全部指向 `.woff2`，而 `fonts/` 下只有 `.ttf`，**没有一处能对上**；文件此前已被 `ignoreAssetsPatterns` 排除出 APK。可从 git `a18f20a` / `4aa903a` 恢复。~~本条不再是禁区~~（保留行号以免引用漂移） |
 | `ui/adaptive/` | 平板适配已完工，非必要不改 |
-| flavor 的 `EInkConfig.kt`（`standard/` 与 `eink/` 两份） | 两 flavor API 必须同名同签名 |
+| ~~flavor 的 `EInkConfig.kt`（`standard/` 与 `eink/` 两份）~~ | ✅ **已于 2026-12-01 删除**（issue #32）。四个文件全仓零 import、全部符号零引用（`EInkOptimized` / `isEInkDevice` / `optimizeTextRendering` / `refreshScreen` / `getAnimationSpec` / `DISABLE_ANIMATIONS` / `Colors` / `RefreshMode` / `TEXT_CONTRAST_ENHANCEMENT` / `FULL_REFRESH_INTERVAL` 均 0 命中）。flavor 差异只剩 `BuildConfig.IS_EINK` + `res/values*/`。~~本条不再是禁区~~ |
 | `SettingsFragment.kt` + `res/xml/preferences.xml` | 保留现状（当前无入口），不要据此新建设置入口 |
 | `.workbuddy/` | 本机私有目录，已被 `.gitignore` 忽略 |
 | `.jj/` | jj 的工作目录（colocated）。**不要删除、也不要写进 `.gitignore`**（jj 自动生成 `.jj/.gitignore`，git 已能忽略）。⚠️ 仓库级配置**不在**这里，删 `.jj` 也不会删配置（见 §10.1 第 1 条）；确需回退见 §10.3 |
@@ -265,7 +265,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
     - `assets/tablet_styles.css` 的媒体查询**必须**带高度守卫：`(min-width:600px) and (min-height:480px)`、`(min-width:840px) and (min-height:480px)`（排除手机横屏）。⚠️ 深色平板块**不在此文件**（已迁入 `customdark.css`，见坑 16）；**引用块例外**：`blockquote` 颜色不写在本文件，浅色在 `custom.css` 末尾平板断点块、深色在 `customdark.css` 基础规则。块内字号已全改 `px`，不依赖 rem 基数。
 16. **E-Ink 正文主题红线**（2026-10-17 起，issue #12）：Compose 侧 E-Ink 恒用 `EInkLightColorScheme`，WebView 正文必须同步。两条红线——
     - **`util/ReaderTheme.kt` 的 `ReaderThemeResolver.isDarkMode(isEink, systemNightMode)` 是唯一判据**，两处调用点都必须走：`loadHtmlContentAsync`（首次注入）与 `ArticleWebView` 的 `LaunchedEffect(pageLoadTick, isDarkTheme)`（运行期就地刷新）。⚠️ 只改一处会被另一处覆盖。
-    - **两份主题表都必须保持 0 处 `prefers-color-scheme`**（`custom.css` 与 `customdark.css` 各 `grep -c` 为 0）。理由：`themeCssFor()` 已按 `ReaderThemeResolver` 整份选表，CSS 再判一次是**第二个开关**，判据（`prefers-color-scheme`）与 Kotlin 的 `Configuration.uiMode` 不同源，`configChanges` 含 `uiMode` 时 WebView 可能沿用陈旧取值 → 深色表里的浅色基础规则露出来（issue #18：`#d1d1d1` on `#f0f0f0` = **1.34:1**）。深色值一律直接写在 `customdark.css` 基础规则里。⚠️ `magick.css` 也有 1 处，但未被注入且禁止删除（§7），不计入本条。
+    - **两份主题表都必须保持 0 处 `prefers-color-scheme`**（`custom.css` 与 `customdark.css` 各 `grep -c` 为 0）。理由：`themeCssFor()` 已按 `ReaderThemeResolver` 整份选表，CSS 再判一次是**第二个开关**，判据（`prefers-color-scheme`）与 Kotlin 的 `Configuration.uiMode` 不同源，`configChanges` 含 `uiMode` 时 WebView 可能沿用陈旧取值 → 深色表里的浅色基础规则露出来（issue #18：`#d1d1d1` on `#f0f0f0` = **1.34:1**）。深色值一律直接写在 `customdark.css` 基础规则里。（历史附注：`magick.css` 曾有 1 处 `prefers-color-scheme`，但它从未被注入；该文件已于 2026-12-01 随 issue #20 从仓库删除，本条判据不再涉及它。）
     - **跨表覆盖只走 `body` 前缀**（主题表在 `<head>` 中先于平板表，同优先级会被浅色基础样式覆盖）：`pre`/`code`/`th`/`td`/`a` 的深色平板取值留在 `customdark.css` 平板块、选择器带 `body`（0,0,2）。**引用块例外**：`tablet_styles.css` 的 `blockquote` 不声明任何颜色（只留布局），浅色平板配色在 `custom.css` 末尾平板断点块——⚠️ 该块必须放在基础 `blockquote` **之后**，否则被 `border-left` 简写重置回 `#ccc`。
 17. **隐藏设置页 / 帮助页 / 订阅源选择器的红线**（2026-10-21 起）：**编辑态必须 `rememberSaveable`**（跳帮助页会离开组合，普通 `remember` 必丢四个字段）；`shouldShowTopBar == false` 时 `Scaffold` 的 `contentWindowInsets` 要置 `WindowInsets(0)`（否则二次消费状态栏高度多一条空白），⚠️ **不要**为了隐藏顶栏在 content 里写 `if/else` 包 `NavHost`（违反坑 7/14）；**选择器不能换成 `AlertDialog`**（M3 1.2.1 的 `text` 槽无内建滚动，`LazyColumn` 会撞 `infinite maximum height constraints`）→ 自绘 `Dialog` + `Surface.heightIn(max = 560.dp)` + `Box(weight(1f, fill = false))` + `DialogProperties(usePlatformDefaultWidth = false)`；**`feeds` 必须用 `observeAsState()` 的可空重载**（`fetchFeeds()` 失败会 `postValue(emptyList())`，给默认值就无法区分「尚未加载」与「已加载为空」），两种状态都**不许裁剪已选 id**（失效 id 在「可能已删除」分区显式展示并允许取消）；帮助页定位用 `scrollToItem`（瞬移），**不要** `animateScrollToItem`（E-Ink 拖影），`?section=` 的 `navArgument` 必须给 `defaultValue = ""`；诊断只能调 `InterceptionSettingsCodec.splitEntries`（`validCount` 与 `isActive` 已由单测锁死）；**E-Ink 只换样式、不重排**（2026-10-24 起，issue #16）：差异全走 `val eink = BuildConfig.IS_EINK` 条件参数，**不要**加分组卡片 / 改间距节奏 / 文案 / `rememberSaveable` / `contentWindowInsets`，固定取值：顶栏 `Modifier.height(40.dp)` + `titleMedium` + 返回/帮助图标 20dp、次要按钮走私有 `SettingsOutlinedButton`（0dp 直角 + `BorderStroke(2.dp, Black)` + `contentColor = Black`）、主 `Button` 黑底白字 + 全零 elevation、`OutlinedTextField` 只改边框/光标/容器色（**error 语义色保留 M3 默认**）、`Switch` 选中白钮黑轨 / 未选中黑钮白轨 + 黑边；⚠️ `AlertDialog` 没有 `border` 参数，黑框只能写 `Modifier.border(2.dp, Black, 与 shape 完全相同的 RoundedCornerShape(8.dp))`（落在 `BasicAlertDialog` 外层 `Box`，`Modifier.border` 先画内容后画描边；**圆角不一致会在四角露出方框**）；⚠️ `OutlinedTextFieldDefaults.colors(...)` 未传项保持 token 默认（`supportingText` 仍是 `onSurfaceVariant` 灰，不要「顺手」改成纯黑）。
 18. **Snackbar 默认是「反色」，不是主题色**（2026-10-21 核实）：M3 1.2.1 `SnackbarTokens.ContainerColor = InverseSurface`、`SupportingTextColor = InverseOnSurface` → 深色主题下弹**浅色**条、E-Ink 恒浅色方案下反成**深色块**（违反恒浅色、残影重）。统一走 `ui/MinireadSnackbarHost.kt`，**不要**再直接写 `SnackbarHost(hostState)`；标准版用 `surfaceVariant` / `onSurfaceVariant`，E-Ink 走**自绘容器**（2026-10-24 定稿，issue #15）：`Surface(shape = RectangleShape, color = White, tonalElevation = 0.dp, shadowElevation = 0.dp, border = BorderStroke(2.dp, Black))` + 内层 `Row`（`start = 16.dp`，有 action 时 `end = 8.dp` 否则 16dp，文字 `bodyMedium` 上下 12dp，可选 `actionLabel` 走 `TextButton`），外层 `fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)`。
@@ -286,7 +286,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
     - **六段单行排布**（v4，2026-11-19 真机实测）：`TypographySection` 此前是「符号标题一行 + 控件一行」的两行结构，六段合计约 600dp，竖屏正文 Box 内一屏只见 3.5 段（用户报「显示不全」）。**必须单行**：符号固定 `28dp` 宽居左、`Spacer(8.dp)`、控件 `Modifier.weight(1f)` 居右，`Row.heightIn(min = 48.dp)` + `verticalAlignment = CenterVertically`；六段约 336dp 可一屏看全。单行仍只发一个 `Row` 直接子项，两列模式 `Box(weight(1f)){ section() }` 不会层叠（v3 的 VA-01 修法保持）。浮层内边距用 `12dp/8dp`、标题行两个 `TextButton` 也要 `contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)`，否则横屏 ~400dp 浮层放不下「阅读排版 / 恢复默认 / 关闭」。
     - **浮层尺寸：只封顶、按可用空间连续自适应**（v5 替代 v2 的「按停靠边给比例」）：浮层壳用 `BoxWithConstraints` 取**正文 Box 的可用宽高**（非全屏），四形态共用**一段** modifier——`align(Alignment.TopEnd)` + `widthIn(max = 560.dp.coerceAtMost(maxWidth))` + `heightIn(max = maxHeight)`，内层保留 `verticalScroll`。`560.dp` 是内容舒适上限（M3 `SheetMaxWidth = 640dp` 与菜单 280dp 之间），且让面板内 `maxWidth >= 480.dp` 的两列阈值**可达**（560 − 24 = 536）；**要改这个数就得同步复核两列阈值**。高度**不再用比例**（旧 0.75/0.70/0.55/0.62 全删）：比例上限在多数形态永不触发，只会制造「多出一截空白」或「明明放得下却被截断」。手机横屏 standard 可用高仅 ≈175dp（两列面板 ≈220dp）时会滚动——这是「六项 × 48dp 触控」的物理下限，**正确解是保留 48dp 触控 + 内层滚动，绝不靠缩小控件换「一屏看全」**。两列按 `maxWidth >= 480.dp` 判定、六 section 共用一份定义（防漂移）；⚠️ 手机横屏（914dp 起）面板内宽约 536dp，**只比阈值高几十 dp，不要顺手微调浮层内边距 / 宽度上限**，否则静默翻单列。
     - 六个独立 `typo_*` DataStore key + `ReaderTypographyCodec`（宽容 + clamp，脏值回落 DEFAULT）；`clearAll()` 用 `preferences.clear()` 自动清掉；`DataStoreManager` **只新增、不改既有公开签名**。
-    - **`assets/fonts/`（19 个 ttf，17.8MB）与 `magick.css` 不打包**（2026-12-01 起）：`app/build.gradle.kts` 的 `androidResources.ignoreAssetsPatterns = ["magick.css", "*.ttf"]` 在 aapt 阶段排除，四个变体实测 release 15.68MB → **5.78MB**。前提是**注入式 CSS 0 处 `@font-face`**（`custom.css` / `customdark.css` / `tablet_styles.css` / `normalize.css` 全部用系统字体族：`Georgia` 等），唯一引用方是**从不注入的** `magick.css`（§7 禁删，仓库里原样保留）。⚠️ 改这里必须同步：① `app/src/test/` 的 `AssetPackagingGuardTest`（注入式 CSS 出现 `@font-face` 就失败）；② 真要启用 NotoSerifSC（TECH_DEBT B2 方案 b）时，先给注入表加 `@font-face`，再**删掉该排除规则**，否则字体 404、静默回落系统字体。
+    - **`assets/fonts/`（19 个 ttf，17.8MB）与 `magick.css` 已于 2026-12-01 从仓库删除**（issue #20）。先前的 `ignoreAssetsPatterns = ["magick.css", "*.ttf"]` 排除规则是过渡方案；最终结论是删除，因为 `magick.css` 的 18 处 `@font-face` 全部指向 `.woff2` 而 `fonts/` 下 0 个 `.woff2`（引用本就对不上），且它从未被任何 Kotlin 读取注入。release 实测 15.68MB → **5.78MB**。前提是**注入式 CSS 0 处 `@font-face`**（`custom.css` / `customdark.css` / `tablet_styles.css` / `normalize.css` 全部用系统字体族：`Georgia` 等）。⚠️ 改这里必须同步：① `app/src/test/` 的 `AssetPackagingGuardTest`（注入式 CSS 出现 `@font-face` 就失败）；② 真要启用 NotoSerifSC 时按 [TECH_DEBT.md](TECH_DEBT.md) B2 的恢复步骤走（从 git 取回字体 → 加 `@font-face` → 删掉 `*.ttf` 排除项 → 改守卫测试）。
 
 ---
 

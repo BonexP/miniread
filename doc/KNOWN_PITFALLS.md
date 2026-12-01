@@ -87,7 +87,7 @@ Manifest 未注册宿主 Activity（`AndroidManifest.xml` 只有 `MainActivity`�
 Compose 侧 E-Ink 恒用 `EInkLightColorScheme`，WebView 正文必须同步，否则系统深色下出现「白工具栏 + 深色正文」，墨水屏还会因深底加重残影。两条红线：
 
 - **`util/ReaderTheme.kt` 的 `ReaderThemeResolver.isDarkMode(isEInk, systemNightMode)` 是唯一判据**。两处调用点都必须走它：`loadHtmlContentAsync`（首次注入）与 `ArticleWebView` 的 `LaunchedEffect(pageLoadTick, isDarkTheme)`（运行期就地刷新）。⚠️ 只改一处会被另一处覆盖——这正是修复前的状态。
-- **两份主题表都必须保持 0 处 `prefers-color-scheme`**（`custom.css` 与 `customdark.css` 各自 `grep -c` 为 0；E-Ink 恒注入前者，standard 深色注入后者）。理由：`themeCssFor()` 已按 `ReaderThemeResolver` 整份选表，CSS 再判一次是**第二个开关**，而它的判据是 WebView 自己的 `prefers-color-scheme`，与 Kotlin 读的 `Configuration.uiMode` 不同源；`configChanges` 含 `uiMode`（Activity 不重建）时 WebView 可能沿用陈旧取值 → 媒体查询不命中，深色表里的浅色基础规则露出来（issue #18：`#d1d1d1` on `#f0f0f0` = **1.34:1**）。深色值一律直接写在 `customdark.css` 的基础规则里。⚠️ `magick.css` 也有 1 处，但该文件未被注入且禁止删除（AGENTS.md §7），不计入本条。
+- **两份主题表都必须保持 0 处 `prefers-color-scheme`**（`custom.css` 与 `customdark.css` 各自 `grep -c` 为 0；E-Ink 恒注入前者，standard 深色注入后者）。理由：`themeCssFor()` 已按 `ReaderThemeResolver` 整份选表，CSS 再判一次是**第二个开关**，而它的判据是 WebView 自己的 `prefers-color-scheme`，与 Kotlin 读的 `Configuration.uiMode` 不同源；`configChanges` 含 `uiMode`（Activity 不重建）时 WebView 可能沿用陈旧取值 → 媒体查询不命中，深色表里的浅色基础规则露出来（issue #18：`#d1d1d1` on `#f0f0f0` = **1.34:1**）。深色值一律直接写在 `customdark.css` 的基础规则里。（历史附注：`magick.css` 曾有 1 处 `prefers-color-scheme`，但它从未被注入，该文件已于 2026-12-01 随 issue #20 从仓库删除，本条判据不再涉及它。）
 - **跨表覆盖只走 `body` 前缀**：主题表在 `<head>` 中**先于**平板表，同优先级会被 `tablet_styles.css` 的浅色基础样式覆盖，因此 `pre` / `code` / `th` / `td` / `a` 的深色平板取值留在 `customdark.css` 的平板块、选择器带 `body`（0,0,2）。**引用块例外**：`tablet_styles.css` 的 `blockquote` 不再声明任何颜色（只留布局），浅色平板配色在 `custom.css` 末尾的平板断点块——⚠️ 该块必须放在基础 `blockquote` **之后**，否则会被 `border-left` 简写重置回 `#ccc`。
 
 ## 17. 隐藏设置页 / 帮助页 / 订阅源选择器的红线（2026-10-21 起）
@@ -285,8 +285,8 @@ v4 之后用户在真机上仍报五个问题，逐条确认都是**范式层**�
 
 形态判据（关键修正）：
 
-- 横/竖用 `LocalConfiguration.current.screenWidthDp > screenHeightDp`（复用 `AdaptiveLayoutHelper.isLandscape()` 口径，屏幕级、随 `configChanges` 重组实时更新）。
-- 手机/平板用 `LocalConfiguration.current.smallestScreenWidthDp >= 600`。⚠️ **不能复用 `AdaptiveLayoutHelper.isTablet()`**（它用 `screenWidthDp >= 600`，手机横屏宽约 780dp 会被误判成平板）；`smallestScreenWidthDp` 才是设备类别，与坑 15 `tablet_styles.css` 用 `(min-width:600px) and (min-height:480px)` 排除手机横屏的思路一致。
+- 横/竖用 `LocalConfiguration.current.screenWidthDp > screenHeightDp`（当初写的是「复用 `AdaptiveLayoutHelper.isLandscape()` 口径」——该函数已于 2026-12-01 随 issue #35 删除，口径不变：屏幕级判定、随 `configChanges` 重组实时更新；v5 之后浮层已不再按形态分支，本行仅存档）。
+- 手机/平板用 `LocalConfiguration.current.smallestScreenWidthDp >= 600`。⚠️ **当时特意不能复用 `AdaptiveLayoutHelper.isTablet()`**（它用 `screenWidthDp >= 600`，手机横屏宽约 780dp 会被误判成平板）；该函数已于 2026-12-01 随 issue #35 删除，这条警告从此没有对应的误用源，保留仅为记录「为什么当初不用 `screenWidthDp`」。`smallestScreenWidthDp` 才是设备类别，与坑 15 `tablet_styles.css` 用 `(min-width:600px) and (min-height:480px)` 排除手机横屏的思路一致。
 
 | 形态 | docking | 尺寸（相对正文 Box 可用区） | 列数 / 与导航关系 |
 | --- | --- | --- | --- |
@@ -303,7 +303,7 @@ v4 之后用户在真机上仍报五个问题，逐条确认都是**范式层**�
 
 六个独立 `typo_*` DataStore key + `ReaderTypographyCodec`（宽容 + clamp：缺失 / 空串 / 非数字 / NaN / 越界一律回落 DEFAULT，绝不把脏值传给 WebView 或 Slider）。`DataStoreManager` **只新增、不改既有公开签名**；`clearAll()` 用 `preferences.clear()` 自动清掉这些 key。
 
-`assets/fonts/` 17.8MB（含 14.8MB `NotoSerifSC-Regular.ttf`）当前**没有**任何注入式 `@font-face` 引用（只有未被注入且禁删的 `magick.css` 引用 Averia*，§7）。「衬线」选项因此用 CSS 系统字体族（`Georgia` / `Times New Roman` / `serif`）实现，**未启用 NotoSerifSC**；是否启用自定义字体、以及这 17.8MB 资产的清理，单列技术债 / 新 issue。
+`assets/fonts/` 17.8MB（含 14.8MB `NotoSerifSC-Regular.ttf`）与唯一引用它们的 `magick.css` 已于 2026-12-01 从仓库删除（issue #20；`magick.css` 的 18 处 `@font-face` 全部指向 `.woff2`，而 `fonts/` 下 0 个 `.woff2`——引用本就是对不上的死链）。「衬线」选项仍用 CSS 系统字体族（`Georgia` / `Times New Roman` / `serif`）实现，**未启用 NotoSerifSC**；若将来要启用，见 [TECH_DEBT.md](../TECH_DEBT.md) B2 的恢复步骤（从 git `a18f20a` / `4aa903a` 取回字体 → 加 `@font-face` → 删掉 `ignoreAssetsPatterns` 的 `*.ttf` → 同步改 `AssetPackagingGuardTest`）。
 
 ### 验收判据（issue 原文）
 

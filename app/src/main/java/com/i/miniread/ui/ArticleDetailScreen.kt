@@ -247,7 +247,8 @@ fun ArticleDetailScreen(
  *   这是「六项 × 48dp 触控」的物理下限，正确解是保留触控红线 + 内层滚动，不是缩控件。
  * - **不按设备类别分化**：无 `isTablet` / `isLandscape` 分支、无 0.55/0.62/0.70/0.75 比例。
  *   列数交给 `ReaderTypographyPanel` 内 `BoxWithConstraints` 按可用宽连续自适应，
- *   因此也不再触碰 `AdaptiveLayoutHelper.isTablet()`（其 `screenWidthDp >= 600` 会把手机横屏误判，坑 20）。
+ *   因此也不再触碰 `AdaptiveLayoutHelper.isTablet()`（其 `screenWidthDp >= 600` 会把手机横屏误判，坑 20）——
+ *   该函数已于 2026-12-01 随 issue #35 删除，此处仅为当时的决策记录。
  *
  * v5 删除 `TypographyDockHandle`：那是四重错位的假 affordance（直角 / 8dp 厚 / 不可拖 /
  * 画在停靠边的**反面**——竖屏 dock 顶边却画底边、横屏 dock 右边却画内侧左边）。浮层改为贴
