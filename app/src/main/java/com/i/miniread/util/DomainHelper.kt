@@ -9,18 +9,10 @@ package com.i.miniread.util
 object DomainHelper {
 
     /**
-     * 显式传入配置与 baseUrl 的重载（纯判定，便于调用方与单测使用）。
+     * 显式传入配置与 baseUrl 的判定（纯判定，便于调用方与单测使用）。
      */
     fun isTargetDomain(settings: InterceptionSettings, baseUrl: String): Boolean {
         if (!settings.isActive) return false
         return InterceptionConfig.matchesAnyBaseUrl(baseUrl, settings.targetDomains)
     }
-
-    /** 用当前内存快照判定。 */
-    fun isTargetDomain(): Boolean =
-        isTargetDomain(InterceptionRuntime.currentSettings(), InterceptionRuntime.currentBaseUrl())
-
-    /** 用当前配置 + 指定 baseUrl 判定。 */
-    fun isTargetDomain(baseUrl: String): Boolean =
-        isTargetDomain(InterceptionRuntime.currentSettings(), baseUrl)
 }

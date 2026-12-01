@@ -238,7 +238,7 @@ fun ReaderTypographyPanel(
                         titleColor = sectionColor
                     ) {
                         TypographyIndexStepper(
-                            // 展示序（窄/中/宽/全宽）与存储序（0=不限,1/2/3=18/21/23em）分离：
+                            // 展示序（窄/中/宽/全宽）与存储序（0=不限,1/2/3=55%/70%/85%）分离：
                             // 存储语义保持不变（默认 0 不输出 max-width），只把「不限」显示在最右端。
                             index = ReaderTypography.displayIndexForWidthStep(widthStep),
                             labels = listOf(
@@ -401,13 +401,39 @@ private fun TypographyStepper(
     eink: Boolean,
     onValueChange: (Float) -> Unit
 ) {
-    // stringResource 只能在 @Composable 作用域调用，先提取再用于 semantics / display
+    // stringResource 只能在 @Composable 作用域调用，先提取再用于 display
     val unsetLabel = stringResource(R.string.reader_typography_follow_default)
+    val display = if (value <= 0f) unsetLabel else "${ReaderTypography.num(value)}$suffix"
+
+    TypographyStepperRow(
+        display = display,
+        maxLines = Int.MAX_VALUE,
+        fieldLabel = fieldLabel,
+        eink = eink,
+        onDecrease = { onValueChange(steppedValue(value, -1, min, max)) },
+        onIncrease = { onValueChange(steppedValue(value, 1, min, max)) }
+    )
+}
+
+/**
+ * 步进器公共壳：`− | 值 | +` 单行、48dp 触控。
+ *
+ * 数值步进器与档位索引步进器只在「中间显示什么 / 两端点击做什么」上不同，按钮配方
+ * （shape / border / colors / `contentPadding`）与 semantics 只在这里定义一份，避免两处漂移。
+ */
+@Composable
+private fun TypographyStepperRow(
+    display: String,
+    maxLines: Int,
+    fieldLabel: String,
+    eink: Boolean,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit
+) {
     val increaseDesc = stringResource(R.string.reader_typography_increase, fieldLabel)
     val decreaseDesc = stringResource(R.string.reader_typography_decrease, fieldLabel)
     val plusSymbol = stringResource(R.string.reader_typography_symbol_increase)
     val minusSymbol = stringResource(R.string.reader_typography_symbol_decrease)
-    val display = if (value <= 0f) unsetLabel else "${ReaderTypography.num(value)}$suffix"
 
     val buttonShape = if (eink) RectangleShape else RoundedCornerShape(8.dp)
     val buttonBorder = if (eink) {
@@ -440,7 +466,7 @@ private fun TypographyStepper(
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         OutlinedButton(
-            onClick = { onValueChange(steppedValue(value, -1, min, max)) },
+            onClick = onDecrease,
             modifier = Modifier
                 .size(48.dp)
                 .semantics { contentDescription = decreaseDesc },
@@ -460,12 +486,13 @@ private fun TypographyStepper(
             Text(
                 text = display,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (eink) Color.Black else MaterialTheme.colorScheme.onSurface
+                color = if (eink) Color.Black else MaterialTheme.colorScheme.onSurface,
+                maxLines = maxLines
             )
         }
 
         OutlinedButton(
-            onClick = { onValueChange(steppedValue(value, 1, min, max)) },
+            onClick = onIncrease,
             modifier = Modifier
                 .size(48.dp)
                 .semantics { contentDescription = increaseDesc },
@@ -577,77 +604,16 @@ private fun TypographyIndexStepper(
     eink: Boolean,
     onIndexChange: (Int) -> Unit
 ) {
-    val increaseDesc = stringResource(R.string.reader_typography_increase, fieldLabel)
-    val decreaseDesc = stringResource(R.string.reader_typography_decrease, fieldLabel)
-    val plusSymbol = stringResource(R.string.reader_typography_symbol_increase)
-    val minusSymbol = stringResource(R.string.reader_typography_symbol_decrease)
     val safeIndex = index.coerceIn(labels.indices)
-    val display = labels[safeIndex]
 
-    val buttonShape = if (eink) RectangleShape else RoundedCornerShape(8.dp)
-    val buttonBorder = if (eink) {
-        BorderStroke(2.dp, Color.Black)
-    } else {
-        // standard 也描边：无边框 + 透明底会让按钮在浅色主题下「融进白底」看不见（真机反馈）。
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    }
-    val buttonColors = if (eink) {
-        ButtonDefaults.outlinedButtonColors(
-            containerColor = Color.White,
-            contentColor = Color.Black
-        )
-    } else {
-        // standard：显式对比色，避免浅色主题下「白底融白底」看不见 +/−（同 TypographyStepper）。
-        ButtonDefaults.outlinedButtonColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-        )
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        OutlinedButton(
-            onClick = { if (safeIndex > 0) onIndexChange(safeIndex - 1) },
-            modifier = Modifier
-                .size(48.dp)
-                .semantics { contentDescription = decreaseDesc },
-            shape = buttonShape,
-            border = buttonBorder,
-            colors = buttonColors,
-            // ⚠️ 同 TypographyStepper：size(48dp) 锁宽后必须清零 M3 默认 24dp×2 内容内边距，
-            //    否则 `−` 字形可用宽为 0、不渲染（v4 真机修复）。
-            contentPadding = PaddingValues(0.dp)
-        ) { Text(minusSymbol, style = MaterialTheme.typography.titleMedium) }
-
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(48.dp)
-                .then(if (eink) Modifier.border(1.dp, Color.Black) else Modifier),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = display,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (eink) Color.Black else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
-        }
-
-        OutlinedButton(
-            onClick = { if (safeIndex < labels.lastIndex) onIndexChange(safeIndex + 1) },
-            modifier = Modifier
-                .size(48.dp)
-                .semantics { contentDescription = increaseDesc },
-            shape = buttonShape,
-            border = buttonBorder,
-            colors = buttonColors,
-            contentPadding = PaddingValues(0.dp)
-        ) { Text(plusSymbol, style = MaterialTheme.typography.titleMedium) }
-    }
+    TypographyStepperRow(
+        display = labels[safeIndex],
+        maxLines = 1,
+        fieldLabel = fieldLabel,
+        eink = eink,
+        onDecrease = { if (safeIndex > 0) onIndexChange(safeIndex - 1) },
+        onIncrease = { if (safeIndex < labels.lastIndex) onIndexChange(safeIndex + 1) }
+    )
 }
 
 /** 数值增减一步：`0f`（跟随默认）↔ 合法区间，0 是 MIN 左侧的额外一档。 */

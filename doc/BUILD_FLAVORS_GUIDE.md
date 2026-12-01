@@ -236,7 +236,7 @@ app/build/outputs/apk/eink/release/app-eink-release.apk
 
 ### 版本命名规范
 
-- **版本号唯一来源**：`app/build.gradle.kts` 顶部的 `appVersionName` / `appVersionCode`（当前 **1.3.0 / 130**），`versionName` / `versionCode` 直接引用这两个 extra 值；**不要**在别处硬编码版本，也**不要**给 flavor 或 release buildType 加 `versionNameSuffix`（仅 debug 允许 `-debug`）。详见 [AGENTS.md](../AGENTS.md) §6。
+- **版本号唯一来源**：`app/build.gradle.kts` 顶部的 `appVersionName` / `appVersionCode`（当前 **1.3.1 / 131**），`versionName` / `versionCode` 直接引用这两个 extra 值；**不要**在别处硬编码版本，也**不要**给 flavor 或 release buildType 加 `versionNameSuffix`（仅 debug 允许 `-debug`）。详见 [AGENTS.md](../AGENTS.md) §6。
 - 发布 APK（由 CI 产出，`<tag>` 为 `v*` 标签，如 `v1.3.0`）：
   - 标准版：`MiniRead-standard-<tag>.apk`
   - E-Ink 版：`MiniRead-eink-<tag>.apk`

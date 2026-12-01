@@ -243,7 +243,7 @@ v4 之后用户在真机上仍报五个问题，逐条确认都是**范式层**�
 
 **v5 的红线自检**：WebView 组合位置仍恒定（浮层是尾兄弟节点，WebView 仍在 slot 0）；`loadDataWithBaseURL` 仍在 `LaunchedEffect(htmlContent)`；恢复 Effect 的 key 仍只有 `pageLoadTick` / `sizeSignature`；排版表仍只写尺寸（本次未碰 `template.html` / CSS）；字号仍只走 `textZoom`；E-Ink 仍无动画、无 scrim、无灰底无阴影、底栏 48dp / 7 键；浮层开合仍不改变 WebView 测量尺寸（`widthIn`/`heightIn` 只约束浮层自身）；Final-pass 吞触摸**原样保留**（v3/v4 真机验证的滚动 + 滚轮 + 不透传三者同时成立，不得回退）。
 
-**v5 待真机确认项**：① 手机横屏 standard + 三键导航下两列面板需滚动（E-Ink 303dp 可用高应一屏可见），需确认滚动手势与鼠标滚轮在 `TopEnd` 锚定下仍好用；② `TopEnd` 贴边后与顶栏的视觉衔接（正文 Box 有 10dp padding，浮层右缘因此内缩 10dp；standard 现状是 `surface` 底 + 12dp 圆角 + 零 elevation，是否「像从顶栏长出来」需截图判断）；③ `Aa` 与浮层右缘约 48dp 的错位是否可忽略；④ 系统字号放大到 1.15× 时行宽步进器的档位文本是否完整（索引步进器结构上应无裁切，但需实测确认）。
+**v5 待真机确认项**：① 手机横屏 standard + 三键导航下两列面板需滚动（E-Ink 303dp 可用高应一屏可见），需确认滚动手势与鼠标滚轮在 `TopEnd` 锚定下仍好用；② `TopEnd` 贴边后与顶栏的视觉衔接（正文 Box 现为 horizontal 4dp / vertical 6dp，浮层右缘内缩 4dp；v1.3.1 起，此前为 10dp；standard 现状是 `surface` 底 + 12dp 圆角 + 零 elevation，是否「像从顶栏长出来」需截图判断）；③ `Aa` 与浮层右缘约 48dp 的错位是否可忽略；④ 系统字号放大到 1.15× 时行宽步进器的档位文本是否完整（索引步进器结构上应无裁切，但需实测确认）。
 
 ### v6：行宽单位从 `em` 改为百分比（2026-11-20，推翻 v5 的数值模型）
 

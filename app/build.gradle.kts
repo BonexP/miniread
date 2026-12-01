@@ -104,6 +104,16 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    // 不打包「仓库保留但运行期从不读取」的 asset（仓库文件仍保留，AGENTS.md §7 不删 magick.css）：
+    //  - fonts/     19 个 ttf，17.8MB 原始 / release 压缩后 9.9MB（约占 APK 63%）；
+    //               注入用的 custom.css / customdark.css / tablet_styles.css / normalize.css 里 0 处 @font-face，
+    //               唯一引用方是从不注入的 magick.css；「衬线」档走系统字体 Georgia，未启用 NotoSerifSC。
+    //  - magick.css 25.6KB，只被上面那 19 个字体引用，全仓无任何 Kotlin/CSS @import 读取它。
+    // ⚠️ 若将来真的要启用 NotoSerifSC（TECH_DEBT B2 方案 b），必须同步删掉这里的忽略规则。
+    androidResources {
+        ignoreAssetsPatterns += listOf("magick.css", "*.ttf")
+    }
 }
 
 dependencies {

@@ -3,7 +3,7 @@
 ![Build Debug](https://github.com/BonexP/miniread/workflows/Build%20Debug%20APKs/badge.svg)
 ![Release](https://github.com/BonexP/miniread/workflows/Build%20&%20Release%20Android%20APK/badge.svg)
 
-**当前版本：v1.3.0**
+**当前版本：v1.3.1（versionCode 131）**
 
 ### 项目简介
 
@@ -27,7 +27,7 @@
     - 可选的**定向拦截**：按用户自行配置的目标域名、订阅源白名单与 Referer 规则，由 App 代取命中请求并附加请求头；默认关闭，配置方式见应用内高级设置页与其站内帮助。文档中不含任何具体实例地址。
     - 支持动态生成 HTML 内容，并注入自定义 CSS，优化移动设备的文章显示效果。
 5. **TodayEntryList**：显示最近 24 小时的文章列表，用户可快速浏览最新内容。
-6. **导航**：手机竖屏使用底部导航栏，平板横屏使用侧边导航栏（两者共用同一份 NavHost）。在文章阅读时禁用滑动手势，避免与 WebView 滑动操作冲突。
+6. **导航**：手机竖屏使用底部导航栏，平板横屏使用侧边导航栏（两者共用同一份 NavHost）。进入文章阅读页时隐藏底部导航栏（`shouldShowBottomBar`），正文滚动交给 WebView。
 
 ### 技术栈
 
@@ -44,7 +44,7 @@
 - **FeedListScreen.kt**：展示用户订阅的 RSS 源列表，支持源选择与文章导航。
 - **CategoryListScreen.kt**：管理和展示用户的分类，支持按分类筛选文章。
 - **EntryListScreen.kt**：展示特定分类或订阅源下的文章列表，支持文章详情的导航。
-- **TodayEntryListScreen.kt**：EntryListScreen 的特例，只展示当天发布的文章。
+- **TodayEntryListScreen.kt**：独立的今日文章页，复用 `EntryItem`，时间范围由 `util/TimeWindow.kt` 计算。
 - **ArticleDetailScreen.kt**：文章阅读界面，使用 WebView 加载和优化文章内容。
 
 ### 文件说明
@@ -118,13 +118,13 @@ app/build/outputs/apk/
 
 ### 注意事项
 
-- **Material Design 3 兼容性**：应用基于 Material Design 3 构建，确保运行设备支持最新的 MD3 样式。对于不支持的设备，应用会回退到 Material Design 2 的兼容模式，功能不受影响。
+- **Material Design 3 兼容性**：应用基于 Material Design 3 构建。Android 12（API 31）及以上走动态颜色（Material You），12 以下走预定义色板。
 - **WebView 优化**：文章阅读页面经过优化，适配移动设备的显示效果。如遇加载性能问题，请检查网络状态或设备性能。
 - **动态 API 配置**：确保 Miniflux API URL 和 Token 配置正确，以避免数据同步失败。
 
 ### 常见问题
 
-1. **文章阅读中的滑动冲突**：文章阅读时已禁用汉堡菜单的滑动手势，确保 WebView 的交互体验顺畅。
+1. **文章阅读页的导航栏**：进入文章阅读页后会隐藏底部导航栏，把纵向空间留给正文，滚动交给 WebView；返回上一级即恢复。
 2. **分类或文章加载失败**：在分类和文章加载异常时，请检查网络状态，或确保 `fetchCategories()`、`refreshEntriesByFeed()` 等方法正常调用。
 3. **TodayEntryListScreen 加载异常**：确保系统时间准确无误，否则可能导致当天文章列表显示不正确。
 

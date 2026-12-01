@@ -74,11 +74,6 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
     /** 读取某篇文章保存的阅读位置；从未读过返回 null。 */
     fun getReadingPosition(entryId: Int): ScrollSnapshot? = readingPositions[entryId]
 
-    /** 清除某篇文章的阅读位置（下次进入从顶部开始）。 */
-    fun clearReadingPosition(entryId: Int) {
-        readingPositions.remove(entryId)
-    }
-
     companion object {
         /** 内存中最多保留多少篇文章的阅读位置，超出按 LRU 淘汰。 */
         private const val MAX_TRACKED_READING_POSITIONS = 50
@@ -114,7 +109,7 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
             Log.d("MinifluxViewModel", "Mark Entry Read")
             viewModelScope.launch {
                 try {
-                    val response = RetrofitInstance.api.markEntryAsUnread(
+                    val response = RetrofitInstance.api.updateEntriesStatus(
                         token, EntryAndStatus(
                             listOf(entryId), "read"
                         )
@@ -135,7 +130,7 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
             Log.d("MinifluxViewModel", "Mark Entry Unread")
             viewModelScope.launch {
                 try {
-                    val response = RetrofitInstance.api.markEntryAsUnread(
+                    val response = RetrofitInstance.api.updateEntriesStatus(
                         token, EntryAndStatus(
                             listOf(entryId)
                         )
@@ -227,7 +222,6 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                         "MinifluxViewModel",
                         "Entries fetched successfully: ${response.entries.size} items"
                     )
-                    _entries.value = response.entries
                     _entries.postValue(response.entries)
                 } catch (e: Exception) {
                     Log.d("MinifluxViewModel", "Response: ")
@@ -239,7 +233,7 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun fetchEntries(
-        feed: Feed,
+        feedId: Int,
         status: String? = "unread",
         order: String = "id",
         direction: String = "desc"
@@ -253,7 +247,7 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                 try {
                     val response = RetrofitInstance.api.getFeedEntries(
                         token,
-                        feed.id,
+                        feedId,
                         status,
                         order,
                         direction
@@ -263,7 +257,6 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                         "MinifluxViewModel",
                         "Entries fetched successfully: ${response.entries.size} items"
                     )
-                    _entries.value = response.entries
                     _entries.postValue(response.entries)
                 } catch (e: Exception) {
                     Log.d("MinifluxViewModel", "Response: ")
@@ -282,7 +275,7 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
     fun refreshEntriesByFeed(feedId: Int) {
         Log.d("refreshEntriesByFeed", "refreshEntriesByFeed: using feedID $feedId")
         // 直接调用 fetchEntries，它内部已经使用了 viewModelScope.launch
-        fetchEntries(Feed(feedId))
+        fetchEntries(feedId)
     }
 
     fun refreshEntriesByCategory(categoryId: Int) {
@@ -344,7 +337,6 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                         "MinifluxViewModel",
                         "Entries fetched successfully: ${response.entries.size} items"
                     )
-                    _entries.value = response.entries
                     _entries.postValue(response.entries)
                 } catch (e: Exception) {
                     Log.d("MinifluxViewModel", "Response: ")

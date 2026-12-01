@@ -423,7 +423,9 @@ BottomAppBar(
         // ... 其他按钮
     }
 }
-// 高度保持默认 80dp（考虑到触摸目标大小）
+// 高度显式 48dp（不用 Material3 默认 80dp）
+// 硬约束见 AGENTS.md §8 坑 8：E-Ink 下必须 Modifier.height(48.dp)
+// + tonalElevation = 0.dp + contentPadding，否则回落默认 80dp + 灰底（回归点 3707759）
 ```
 
 **对比**:
@@ -432,7 +434,7 @@ BottomAppBar(
 | 背景色 | 主题色 | 纯白 | 固定 |
 | 图标大小 | 24dp | 22dp | -8% |
 | 图标颜色 | 彩色 | 黑色 | 去色彩 |
-| 栏高度 | 80dp | 80dp | 保持 |
+| 栏高度 | 80dp | 48dp | 80dp → 48dp（-40%） |
 
 #### WebView 内容区域
 

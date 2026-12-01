@@ -66,8 +66,4 @@ object InterceptionRuntime {
         if (feedId == null || feedId !in settings.feedIds) return false
         return InterceptionConfig.matchesAnyBaseUrl(baseUrl, settings.targetDomains)
     }
-
-    /** 便捷重载：用当前内存快照判定。 */
-    fun isInterceptionActiveFor(feedId: Int?): Boolean =
-        isInterceptionActiveFor(_settings.value, _baseUrl.value, feedId)
 }

@@ -178,11 +178,13 @@ miniread/
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.jetbrains.kotlin.android)
-    alias(libs.plugins.ksp)
+    // 无注解处理器，故未引入 KSP（此前此处列出的 ksp 插件从不存在，已删）
 }
 
-val appVersionName by extra("1.1.0")
-val appVersionCode by extra(110)
+// 版本号唯一来源是 app/build.gradle.kts 顶部的 appVersionName / appVersionCode；
+// 现行取值见该文件本身，本快照不复制具体数值（避免再次过期）。
+val appVersionName by extra("vX.Y.Z")
+val appVersionCode by extra(0)
 val debugVersionSuffix by extra("-debug")
 
 android {
@@ -932,7 +934,7 @@ val drawable = ContextCompat.getDrawable(context, R.drawable.icon)
 
 ```kotlin
 // 1. 使用语义化版本：唯一来源是 app/build.gradle.kts 顶部的
-//    appVersionName / appVersionCode（当前 1.3.0 / 130），
+//    appVersionName / appVersionCode（当前值以该文件为准，本文不复制），
 //    versionName / versionCode 直接引用这两个 extra 值；
 //    不要给 flavor 或 release 加 versionNameSuffix（仅 debug 允许 -debug）。
 versionName = appVersionName

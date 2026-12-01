@@ -68,7 +68,7 @@ interface MinifluxApi {
     ): Entry
 
     @PUT("v1/entries")
-    suspend fun markEntryAsUnread(
+    suspend fun updateEntriesStatus(
         @Header("X-Auth-Token") authToken: String,
         @Body body: EntryAndStatus,
     ): Response<Void?>
@@ -139,16 +139,7 @@ data class Feed(
     val category: Category,
     val disabled: Boolean,
     @SerializedName("unread_count") val unreadCount: Int = 0,
-) {
-    constructor(id: Int) : this(
-        id = id,
-        title = "",
-        site_url = "",
-        feed_url = "",
-        category = Category(),// Assuming Category has a default constructor
-        disabled = false
-    )
-}
+)
 
 
 data class Entry(
@@ -168,12 +159,7 @@ data class Category(
     val title: String,
     @SerializedName("feed_count") val feedCount: Int = 0,
     @SerializedName("total_unread") val unreadCount: Int = 0
-) {
-    constructor() : this(
-        id = -1,
-        title = ""
-    )
-}
+)
 
 data class FeedCreationRequest(
     val feed_url: String,

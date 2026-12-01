@@ -1,4 +1,4 @@
-﻿# AGENTS.md — MiniRead 仓库 AI 开发指令
+# AGENTS.md — MiniRead 仓库 AI 开发指令
 
 > 本文件是本仓库对 AI Agent 的**唯一权威指令**。
 > 这里**只写机制与路径**：所有"具体取值"（真实实例地址、真实 feed id、Referer 规则等）都已改为**用户可配置**，不在文档中记录；需要时请按文中指引「在哪配、怎么改」。
@@ -50,7 +50,7 @@
 | 提示条 | 不要直接 `SnackbarHost(hostState)`（M3 默认反色 `InverseSurface`）；统一走 `ui/MinireadSnackbarHost.kt`；E-Ink 自绘 `Surface(RectangleShape, White, 0.dp, 0.dp, BorderStroke(2.dp, Black))` |
 | 星标 | `Icons.Outlined.Star` 是实心；用 `Icons.Outlined.StarBorder`（来自 `material-icons-extended`，**版本由 Compose BOM 托管，不要写 version**）；**不要**自造 drawable |
 | 存储 / 架构 | `DataStoreManager` 是唯一门面、**公开签名不可改**；token 走 `SecureTokenStore`；无 DI、无 Repository；flavor 差异用编译期同名文件替换 + `BuildConfig.IS_EINK` |
-| 测试 | 纯逻辑抽 `util/` 并配纯 JVM 单测（禁 `android.*` / Robolectric）；两 workflow 都跑 `testStandardDebugUnitTest` + `testEinkDebugUnitTest`（当前 **250 例**）；纯 JVM 测试全在 `app/src/test/`。**另有 UI 冒烟测试**在 `app/src/androidTest/`（`ListItemSmokeTest`，5 例：三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在），跑法是 `connectedStandardDebugAndroidTest`——**它需要 `~/.android/debug.keystore`，沙箱下必须放开文件访问**。⚠️ UI 测试里**不要写死中英文案**（仪器测试跟随设备语言，本机模拟器是英文），一律用 `context.getString(R.string.xxx)`；**不要用 `assertIsDisplayed()`** 断言面板内容（面板超一屏 + 会强制绘制，在模拟器上易触发 `ReferenceQueueDaemon ... HardwareRenderer` 超时） |
+| 测试 | 纯逻辑抽 `util/` 并配纯 JVM 单测（禁 `android.*` / Robolectric）；两 workflow 都跑 `testStandardDebugUnitTest` + `testEinkDebugUnitTest`（当前 **252 例**）；纯 JVM 测试全在 `app/src/test/`。**另有 UI 冒烟测试**在 `app/src/androidTest/`（`ListItemSmokeTest`，5 例：三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在），跑法是 `connectedStandardDebugAndroidTest`——**它需要 `~/.android/debug.keystore`，沙箱下必须放开文件访问**。⚠️ UI 测试里**不要写死中英文案**（仪器测试跟随设备语言，本机模拟器是英文），一律用 `context.getString(R.string.xxx)`；**不要用 `assertIsDisplayed()`** 断言面板内容（面板超一屏 + 会强制绘制，在模拟器上易触发 `ReferenceQueueDaemon ... HardwareRenderer` 超时） |
 | 发布 / VCS | 🚫 **推送远程 / 打 tag / 建 Release 每次需用户明确授权**；tag 归 git（附注）；提交走 jj；**凡执行 git 写操作先 `git switch main`**；必须保留仓库级 `working-copy.eol-conversion = "input-output"` |
 
 ---
@@ -130,7 +130,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 | `main` | 共享代码与资源；39 个 `.kt`（含 `util/ReaderTypography.kt`、`ui/ReaderTypographyPanel.kt`）+ `res/` + `assets/` |
 | `standard` | 2 个 `.kt`（`eink/EInkConfig.kt`、`eink/EInkUtils.kt` 的标准版空实现）+ `res/values*/` |
 | `eink` | 2 个 `.kt`（同名文件的墨水屏实现）+ `res/values*/` |
-| `test` | 纯 JVM 单测（16 个文件 / **250 个用例**）；禁用 `android.*` / Robolectric |
+| `test` | 纯 JVM 单测（17 个文件 / **252 个用例**）；禁用 `android.*` / Robolectric |
 | `androidTest` | **UI 冒烟测试**（`ui/ListItemSmokeTest.kt`，5 例）：三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在。跑 `connectedStandardDebugAndroidTest` |
 
 ### `app/src/main/java/com/i/miniread/` 包职责
@@ -227,7 +227,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 | 禁区 | 原因 |
 | --- | --- |
 | `util/InterceptionConfig.kt` 的判定语义（`contains` + 非空白保护） | 空串会让 `contains` 恒真 → "未配置" 变 "拦截一切"；非空白保护必须保留 |
-| `app/src/main/assets/magick.css` | 保留资产（当前无引用），不要删除 |
+| `app/src/main/assets/magick.css` | 保留资产（当前无引用），不要删除。**注意**：自 2026-12-01 起它已被 `androidResources.ignoreAssetsPatterns` 排除出 APK（见 §8 坑 20），「不删文件」与「不打包」是两件事，不要为了省体积去删它 |
 | `ui/adaptive/` | 平板适配已完工，非必要不改 |
 | flavor 的 `EInkConfig.kt`（`standard/` 与 `eink/` 两份） | 两 flavor API 必须同名同签名 |
 | `SettingsFragment.kt` + `res/xml/preferences.xml` | 保留现状（当前无入口），不要据此新建设置入口 |
@@ -286,7 +286,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
     - **六段单行排布**（v4，2026-11-19 真机实测）：`TypographySection` 此前是「符号标题一行 + 控件一行」的两行结构，六段合计约 600dp，竖屏正文 Box 内一屏只见 3.5 段（用户报「显示不全」）。**必须单行**：符号固定 `28dp` 宽居左、`Spacer(8.dp)`、控件 `Modifier.weight(1f)` 居右，`Row.heightIn(min = 48.dp)` + `verticalAlignment = CenterVertically`；六段约 336dp 可一屏看全。单行仍只发一个 `Row` 直接子项，两列模式 `Box(weight(1f)){ section() }` 不会层叠（v3 的 VA-01 修法保持）。浮层内边距用 `12dp/8dp`、标题行两个 `TextButton` 也要 `contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)`，否则横屏 ~400dp 浮层放不下「阅读排版 / 恢复默认 / 关闭」。
     - **浮层尺寸：只封顶、按可用空间连续自适应**（v5 替代 v2 的「按停靠边给比例」）：浮层壳用 `BoxWithConstraints` 取**正文 Box 的可用宽高**（非全屏），四形态共用**一段** modifier——`align(Alignment.TopEnd)` + `widthIn(max = 560.dp.coerceAtMost(maxWidth))` + `heightIn(max = maxHeight)`，内层保留 `verticalScroll`。`560.dp` 是内容舒适上限（M3 `SheetMaxWidth = 640dp` 与菜单 280dp 之间），且让面板内 `maxWidth >= 480.dp` 的两列阈值**可达**（560 − 24 = 536）；**要改这个数就得同步复核两列阈值**。高度**不再用比例**（旧 0.75/0.70/0.55/0.62 全删）：比例上限在多数形态永不触发，只会制造「多出一截空白」或「明明放得下却被截断」。手机横屏 standard 可用高仅 ≈175dp（两列面板 ≈220dp）时会滚动——这是「六项 × 48dp 触控」的物理下限，**正确解是保留 48dp 触控 + 内层滚动，绝不靠缩小控件换「一屏看全」**。两列按 `maxWidth >= 480.dp` 判定、六 section 共用一份定义（防漂移）；⚠️ 手机横屏（914dp 起）面板内宽约 536dp，**只比阈值高几十 dp，不要顺手微调浮层内边距 / 宽度上限**，否则静默翻单列。
     - 六个独立 `typo_*` DataStore key + `ReaderTypographyCodec`（宽容 + clamp，脏值回落 DEFAULT）；`clearAll()` 用 `preferences.clear()` 自动清掉；`DataStoreManager` **只新增、不改既有公开签名**。
-    - `assets/fonts/` 17.8MB 未被任何注入式 `@font-face` 引用（仅 `magick.css` 引用 Averia*，§7 禁删）；「衬线」选项用 CSS 系统字体族（`Georgia` 等）实现，**未启用 NotoSerifSC**，字体资产清理另列技术债。
+    - **`assets/fonts/`（19 个 ttf，17.8MB）与 `magick.css` 不打包**（2026-12-01 起）：`app/build.gradle.kts` 的 `androidResources.ignoreAssetsPatterns = ["magick.css", "*.ttf"]` 在 aapt 阶段排除，四个变体实测 release 15.68MB → **5.78MB**。前提是**注入式 CSS 0 处 `@font-face`**（`custom.css` / `customdark.css` / `tablet_styles.css` / `normalize.css` 全部用系统字体族：`Georgia` 等），唯一引用方是**从不注入的** `magick.css`（§7 禁删，仓库里原样保留）。⚠️ 改这里必须同步：① `app/src/test/` 的 `AssetPackagingGuardTest`（注入式 CSS 出现 `@font-face` 就失败）；② 真要启用 NotoSerifSC（TECH_DEBT B2 方案 b）时，先给注入表加 `@font-face`，再**删掉该排除规则**，否则字体 404、静默回落系统字体。
 
 ---
 

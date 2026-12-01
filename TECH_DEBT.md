@@ -27,9 +27,10 @@
 ### ~~A3 · `deleteFeed` 双重载~~ ✅ 已了结（2026-11-30）
 无调用的 `Long` 重载已删除，现仅 `Int` 版本。原条目见 git 历史；勿重建。
 
-### A4 · 单测用例数口径 📄 ✅ 已同步（2026-11-30）
-- **现状**：历史演进 208 → 232 → 240 → 241 → **250**（新增 `ReadingPositionPolicyTest` 9 例）；`AGENTS.md` §0.2 / §3、`RELEASE_NOTES.md` 当前版本均为 250。`CHANGELOG.md` 各历史节的 208/232/240/241 是当时的事实，保留。
-- **建议**：后续新增测试同步 `AGENTS.md` §0.2 / §3 与 `RELEASE_NOTES.md` 的当前版本段。
+### A4 · 单测用例数口径 📄 ✅ 已同步（2026-12-01）
+- **现状**：`AGENTS.md` §0.2 / §3 均为 **252 例 / 17 个测试文件**（最近一次新增 `AssetPackagingGuardTest` 2 例）；实测 `app/src/test/` 下 `@Test` 共 **252** 个，与文档一致。
+- **历史链**：208 → 232 → 240 → 241 → 250 → 252 **只保留在 `CHANGELOG.md` 各历史节**，那是当时的事实，不要回溯改写。
+- **建议**：后续新增 / 删除测试时**只同步 `AGENTS.md` §0.2 / §3 的当前值**。`RELEASE_NOTES.md` 已冻结为 v1.3.0 发布当时快照（顶部有补注声明），**不再回溯同步**其数值。
 
 ## 2. 需单独确认 ✋
 
@@ -39,11 +40,12 @@
 - **建议**：确认后**只删这两条**，保留四组细分 keep 与警示注释。
 - **风险**：AGENTS §8 坑 3 要求删前核对当前文件；**改动必须回归 release 包体 + 定向拦截 + 图片加载**（坑 10）；⚠️ 勿误删四组细分 keep、勿加回 `-keep class androidx.compose.**` 全量规则（v1.2.1 包体教训）。
 
-### B2 · `assets/fonts/` 17.8MB 未被任何注入式 `@font-face` 使用 ✅ ✋
+### B2 · `assets/fonts/` 17.8MB 未被任何注入式 `@font-face` 使用 ✅ 已销账（2026-12-01）
 - **位置**：`app/src/main/assets/fonts/`（19 个 `.ttf`）、`assets/magick.css`（唯一引用处）、`template.html`、`util/ReaderTypography.kt`。
 - **现状**：合计 **17.8MB**，其中 `NotoSerifSC-Regular.ttf` 约 14.8MB；全 `assets/*.css` 的 19 处 `@font-face` **全部在 `magick.css`**（注入用的三份表 0 处），而 `magick.css` 从未被 Kotlin 读取注入；`fonts/` 下 0 个 `.woff2`。
-- **建议**：✋ 二选一，需先决策——(a) 清理未被引用的字体资产减小 APK；(b) 为「衬线」档接入 `NotoSerifSC` 并加注入式 `@font-face`。任一方向先开新 issue 记录决策。
-- **风险**：① **删 assets 属公开改动需单独授权**（来源为会话指令，仓库无成文条款）；② 🔒 **§7 禁区：`magick.css` 不得删除**，删字体后其 `@font-face` 会全部悬空（但它从不注入，运行期无影响）；③ 🔒 `magick.css` 那 1 处 `prefers-color-scheme` 按坑 16 明确「不计入」判据；④ 若选 (b)，回归面覆盖坑 15 / 20 全套。
+- **已做（2026-12-01，方案 c：不删文件、只不打包）**：`app/build.gradle.kts` 的 `androidResources.ignoreAssetsPatterns = ["magick.css", "*.ttf"]` 在 aapt 阶段排除，**仓库里的文件原样保留**（§7 禁区不受影响）。实测四个变体：release **15.68MB → 5.78MB**（省 9.90MB / 63%），debug 31.40MB → 19.30MB，`assets/fonts/*` 与 `assets/magick.css` 条目数均为 0，阅读页必需的 5 个资源（`custom.css` / `customdark.css` / `normalize.css` / `tablet_styles.css` / `template.html`）全部保留。配套守卫：`app/src/test/` 的 `AssetPackagingGuardTest`（2 例，注入式 CSS 出现 `@font-face` 即失败，已实测会红）。
+- **仍未做（原备选，现降级为可选）**：(a) 物理删除 `fonts/` 与 `magick.css`——省的是仓库体积，APK 已不再变小，**不建议**；(b) 为「衬线」档接入 `NotoSerifSC`——需先给注入式 CSS 加 `@font-face`，再**删掉上述排除规则**，并同步改 `AssetPackagingGuardTest`。
+- **风险**：`magick.css` 的 18 个 `.woff2` 引用本来就只有 ttf 兜底、且从不注入，排除后无运行期影响；「衬线」档继续走系统字体 `Georgia`（`ReaderTypography.buildCss`），观感不变。
 
 ### B3 · 文章内容刷新是空壳，刷新 action 三项增强未做 ✅ ✋
 - **位置**：`viewmodel/MinifluxViewModel.kt` 的 `fun reloadArticleContent`；`MainActivity.kt` 顶栏刷新 action 的 `Screen.ArticleDetail.route` 分支。
@@ -92,7 +94,7 @@
 | 禁区 | 原因 | 处理 |
 | --- | --- | --- |
 | `util/InterceptionConfig.kt` 判定语义（`contains` + 非空白保护） | 空串让 `contains` 恒真 →「未配置」变「拦截一切」 | 不立债务 |
-| 🔒 `app/src/main/assets/magick.css` | 保留资产（当前无引用），不要删除 | 与 B2 绑定：可清理 `fonts/`，此文件必留 |
+| 🔒 `app/src/main/assets/magick.css` | 保留资产（当前无引用），不要删除。**仓库里必留，但已不进 APK**（`ignoreAssetsPatterns`，见 B2） | 文件保留，B2 已用「不打包」销账 |
 | `ui/adaptive/` | 平板适配已完工，非必要不改 | 不立债务 |
 | flavor 的 `EInkConfig.kt`（两份） | 两 flavor API 必须同名同签名 | 不立债务 |
 | 🔒 `SettingsFragment.kt` + `res/xml/preferences.xml` | 保留现状（无入口），不要据此新建设置入口 | 见 §3.2 |
