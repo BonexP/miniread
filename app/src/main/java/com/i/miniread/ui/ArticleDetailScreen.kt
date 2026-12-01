@@ -97,10 +97,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
-import okhttp3.Response
 import java.util.concurrent.TimeUnit
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -953,26 +953,110 @@ private fun measureScrollSnapshot(webView: WebView): ScrollSnapshot = ScrollSnap
     viewportHeight = webView.height
 )
 
+/** 拦截日志 tag：排查「图片不显示 / 正文乱码」时按它过滤（issue #41）。 */
+private const val INTERCEPT_TAG = "InterceptWeb"
+
+/**
+ * 决定回给 WebView 的 MIME。
+ *
+ * 顺序：服务端 `Content-Type` → 按 URL 扩展名猜 → `application/octet-stream`。
+ * ⚠️ 兜底**不能**是 `text/html`：图片 / 字体拿到 text/html 会被当文本渲染而显示不出。
+ */
+private fun resolveInterceptMimeType(contentType: MediaType?, url: String): String {
+    if (contentType != null) {
+        val fromHeader = "${contentType.type}/${contentType.subtype}"
+        if (fromHeader.length > 1) return fromHeader
+    }
+    val fileName = url.substringBefore('?').substringAfterLast('/')
+    val guessed = runCatching {
+        java.net.URLConnection.guessContentTypeFromName(fileName)
+    }.getOrNull()
+    if (!guessed.isNullOrBlank()) return guessed
+    return "application/octet-stream"
+}
+
+/**
+ * 决定回给 WebView 的字符集；**二进制资源必须返回 null**。
+ *
+ * `WebResourceResponse(mimeType, encoding, data)` 里 encoding 非 null 时 WebView 按文本
+ * 解码 —— 给 PNG / 字体传 `utf-8` 会破坏字节（issue #41 的第三个症状）。
+ */
+private fun resolveInterceptEncoding(contentType: MediaType?, mimeType: String): String? {
+    if (!isTextualMime(mimeType)) return null
+    return contentType?.charset()?.name() ?: "utf-8"
+}
+
+private fun isTextualMime(mimeType: String): Boolean {
+    val m = mimeType.lowercase()
+    return m.startsWith("text/") ||
+        m == "application/json" || m.endsWith("+json") ||
+        m == "application/xml" || m.endsWith("+xml") ||
+        m == "application/javascript" || m == "application/x-javascript" ||
+        m == "application/ecmascript" ||
+        m == "image/svg+xml"
+}
+
+/**
+ * 定向拦截：给命中的子资源代发请求并附上 Referer。
+ *
+ * 返回 null 表示「放弃拦截、让 WebView 按默认方式加载」。
+ *
+ * ⚠️ AGENTS.md §8 坑 9：改动本函数**必须回归图片加载**。
+ * ⚠️ issue #41：`WebResourceResponse` 的第二参数是**字符集**，不是 `Content-Encoding`；
+ *    且非文本资源必须传 `null`，否则图片会被按文本解码。
+ */
 fun interceptWebRequest(
     request: WebResourceRequest,
     refererRules: List<Pair<String, String>>
 ): WebResourceResponse? {
-    val tag = "ArticleDetailScreen"
+    val url = request.url.toString()
+    val referer = InterceptionConfig.refererFor(request.url.host, refererRules)
+
     return try {
-        val modifiedRequest = Request.Builder()
-            .url(request.url.toString())
-            .header("Referer", InterceptionConfig.refererFor(request.url.host, refererRules))
-            .build()
+        val requestBuilder = Request.Builder().url(url)
+        // ⚠️ 规则未命中时 refererFor 返回 ""：**不要**发一个值为空的 Referer 头 ——
+        //    防热链的 CDN 常把空 Referer 判成非法请求而 403，而绕过热链正是本函数的目的。
+        if (referer.isNotEmpty()) {
+            requestBuilder.header("Referer", referer)
+        }
+        val modifiedRequest = requestBuilder.build()
 
-        val response: Response = interceptionHttpClient.newCall(modifiedRequest).execute()
+        val response = interceptionHttpClient.newCall(modifiedRequest).execute()
 
-        WebResourceResponse(
-            response.header("Content-Type", "text/html"),
-            response.header("Content-Encoding", "utf-8"),
-            response.body?.byteStream()
+        if (!response.isSuccessful) {
+            // 非 2xx 交回 WebView 自己处理（它可能重试或显示占位）
+            Log.w(
+                INTERCEPT_TAG,
+                "<-- ${response.code} ${response.message} | fallback | ${request.method} $url"
+            )
+            response.close()
+            return null
+        }
+
+        val body = response.body
+        if (body == null) {
+            Log.w(INTERCEPT_TAG, "<-- empty body | fallback | ${request.method} $url")
+            response.close()
+            return null
+        }
+
+        val contentType = body.contentType()
+        val mimeType = resolveInterceptMimeType(contentType, url)
+        val encoding = resolveInterceptEncoding(contentType, mimeType)
+
+        // 诊断日志：用户会复制这几行回来定位「图片不显示 / 乱码」（issue #41）
+        Log.d(
+            INTERCEPT_TAG,
+            "<-- ${response.code} | ct=${response.header("Content-Type")} | " +
+                "mime=$mimeType | enc=${encoding ?: "binary"} | " +
+                "contentEncodingHdr=${response.header("Content-Encoding")} | " +
+                "len=${body.contentLength()} | referer=${referer.ifEmpty { "-" }} | " +
+                "${request.method} $url"
         )
+
+        WebResourceResponse(mimeType, encoding, body.byteStream())
     } catch (e: Exception) {
-        Log.e(tag, "Error intercepting web request: ${e.message}")
+        Log.e(INTERCEPT_TAG, "拦截失败，回退默认加载 | ${request.method} $url", e)
         null
     }
 }
