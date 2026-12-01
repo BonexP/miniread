@@ -43,7 +43,7 @@
 ### B2 · `assets/fonts/` 17.8MB 未被任何注入式 `@font-face` 使用 ✅ 已销账（2026-12-01）
 - **位置**：`app/src/main/assets/fonts/`（19 个 `.ttf`）、`assets/magick.css`（唯一引用处）、`template.html`、`util/ReaderTypography.kt`。
 - **现状**：合计 **17.8MB**，其中 `NotoSerifSC-Regular.ttf` 约 14.8MB；全 `assets/*.css` 的 19 处 `@font-face` **全部在 `magick.css`**（注入用的三份表 0 处），而 `magick.css` 从未被 Kotlin 读取注入；`fonts/` 下 0 个 `.woff2`。
-- **已做（2026-12-01，方案 c：不删文件、只不打包）**：`app/build.gradle.kts` 的 `androidResources.ignoreAssetsPatterns = ["magick.css", "*.ttf"]` 在 aapt 阶段排除，**仓库里的文件原样保留**（§7 禁区不受影响）。实测四个变体：release **15.68MB → 5.78MB**（省 9.90MB / 63%），debug 31.40MB → 19.30MB，`assets/fonts/*` 与 `assets/magick.css` 条目数均为 0，阅读页必需的 5 个资源（`custom.css` / `customdark.css` / `normalize.css` / `tablet_styles.css` / `template.html`）全部保留。配套守卫：`app/src/test/` 的 `AssetPackagingGuardTest`（2 例，注入式 CSS 出现 `@font-face` 即失败，已实测会红）。
+- **已做（2026-12-01，方案 c：不删文件、只不打包）**：`app/build.gradle.kts` 的 `androidResources.ignoreAssetsPatterns = ["magick.css", "*.ttf"]` 在 aapt 阶段排除，**仓库里的文件原样保留**（§7 禁区不受影响）。实测四个变体：release **15.68MB → 5.78MB**（省 9.90MB / 63%；standard / eink 均 5.78MB），debug 实测 **29.93MB**（排除前的 debug 包未留档），`assets/fonts/*` 与 `assets/magick.css` 条目数均为 0，阅读页必需的 5 个资源（`custom.css` / `customdark.css` / `normalize.css` / `tablet_styles.css` / `template.html`）全部保留。配套守卫：`app/src/test/` 的 `AssetPackagingGuardTest`（2 例，注入式 CSS 出现 `@font-face` 即失败，已实测会红）。
 - **仍未做（原备选，现降级为可选）**：(a) 物理删除 `fonts/` 与 `magick.css`——省的是仓库体积，APK 已不再变小，**不建议**；(b) 为「衬线」档接入 `NotoSerifSC`——需先给注入式 CSS 加 `@font-face`，再**删掉上述排除规则**，并同步改 `AssetPackagingGuardTest`。
 - **风险**：`magick.css` 的 18 个 `.woff2` 引用本来就只有 ttf 兜底、且从不注入，排除后无运行期影响；「衬线」档继续走系统字体 `Georgia`（`ReaderTypography.buildCss`），观感不变。
 
