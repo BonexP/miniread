@@ -77,11 +77,11 @@
 - **建议**：剩余工作仅 `Color.kt` 换成基于 `#029888` 的 M3 色板（`primary` / `primaryContainer` / `onPrimary` 等成对，满足 4.5:1）；`flavor_*` 清理已了结，勿重复。
 - **风险**：改 `Color.kt` 影响 standard 所有页面（Android 7–11），需截图回归；E-Ink 不受影响。
 
-### D2 · `EInkConfig.Colors` 里有灰 ⏸ ☑
-- **位置**：`app/src/eink/java/com/i/miniread/eink/EInkConfig.kt` 的 `object Colors`：`Surface = #F5F5F5`、`Secondary = #757575`、`Divider = #BDBDBD`。
-- **现状**（2026-11-30 部分销账）：这三个灰与「E-Ink 无灰底」红线（AGENTS §8 坑 18）**直接冲突**。~~唯一引用方 `FlavorUsageExample.kt` 已删除~~（2026-11-30），故 `Colors` 三色现在**全仓 0 引用**，不影响真实界面但也不再有任何用途。
-- **建议**：`EInkConfig.kt` 是 §7 禁区、两 flavor 必须同名同签名；如需消除死代码，须成对把 `Colors` 改成纯黑白或一并删除，**需单独授权**。
-- **风险**：禁区文件，改要成对改；当前 0 引用、无功能影响。
+### D2 · `EInkConfig.Colors` 里有灰 ✅ 已销账（2026-12-01，issue #32）
+- **位置**：原 `app/src/eink/java/com/i/miniread/eink/EInkConfig.kt` 的 `object Colors`（`Surface = #F5F5F5`、`Secondary = #757575`、`Divider = #BDBDBD`）。
+- **已做**：整个 `EInkConfig.kt` / `EInkUtils.kt`（standard / eink 四个文件，213 行）**已删除** —— 经用户显式授权破例 AGENTS §7。删除依据：全仓**零 import**，`Colors` 及所有符号 0 引用；厂商 SDK 从未接入，`refreshScreen()` 一直是空实现。这三个灰与「E-Ink 无灰底」红线（§8 坑 18）的冲突随之消失。
+- **现行机制**：flavor 差异只剩 `BuildConfig.IS_EINK` 条件参数 + `res/values*/` 同名资源替换。
+- **风险**：无。纯删除，零引用。
 
 ### D3 · `Shapes` 从未传给 `MaterialTheme` ⏸ ☑
 - **位置**：`ui/theme/Theme.kt` 的 `MaterialTheme(colorScheme = ..., typography = ...)` —— **没有 `shapes =`**。
@@ -97,7 +97,7 @@
 | `util/InterceptionConfig.kt` 判定语义（`contains` + 非空白保护） | 空串让 `contains` 恒真 →「未配置」变「拦截一切」 | 不立债务 |
 | ~~🔒 `app/src/main/assets/magick.css`~~ | ✅ **2026-12-01 已删除**（issue #20 最终结论，与 `assets/fonts/` 一并移除，见 B2 第二步） | 已彻底了结，不再是禁区 |
 | `ui/adaptive/` | 平板适配已完工，非必要不改 | 不立债务 |
-| flavor 的 `EInkConfig.kt`（两份） | 两 flavor API 必须同名同签名 | 不立债务 |
+| ~~flavor 的 `EInkConfig.kt`（两份）~~ | ✅ **2026-12-01 已删除**（issue #32，见 D2）；flavor 差异只剩 `BuildConfig.IS_EINK` + `res/values*/` | 已了结，不再是禁区 |
 | 🔒 `SettingsFragment.kt` + `res/xml/preferences.xml` | 保留现状（无入口），不要据此新建设置入口 | 见 §3.2 |
 | `.workbuddy/` | 本机私有目录，已 gitignore | 见 §4 |
 | `.jj/` | jj colocated 工作目录，不要删除也不要写进 `.gitignore` | 回退 jj 属不可逆，需授权 |

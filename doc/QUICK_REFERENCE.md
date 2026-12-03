@@ -77,45 +77,28 @@ when (flavorType) {
 }
 ```
 
-### 使用 E-Ink 工具类
+### E-Ink 分支（`EInkConfig` / `EInkUtils` 已于 2026-12-01 删除，issue #32）
+
 ```kotlin
-import com.i.miniread.eink.EInkConfig
-import com.i.miniread.eink.EInkUtils
+// ⚠️ 不要再写 `import com.i.miniread.eink.EInkConfig` —— 该类已不存在。
+//    本项目的 flavor 差异只有两条机制：
 
-// 检查是否是 E-Ink 设备
-if (EInkUtils.isEInkDevice()) {
-    // 应用 E-Ink 优化
-    EInkUtils.optimizeTextRendering()
-}
+// 1) 运行期：条件参数，不包 wrapper
+val eink = BuildConfig.IS_EINK
+Text(
+    text = "Hello E-Ink",
+    color = if (eink) Color.Black else MaterialTheme.colorScheme.onSurface
+)
 
-// 使用 E-Ink 颜色
-val backgroundColor = EInkConfig.Colors.Background
-val textColor = EInkConfig.Colors.OnSurface
-
-// 获取适合的动画规格
-val animationSpec = EInkConfig.getAnimationSpec<Float>()
-
-// 触发屏幕刷新
-EInkUtils.refreshScreen(fullRefresh = true)
+// 2) 编译期：资源同名替换（不需要任何 if）
+//    app/src/standard/res/values/strings.xml
+//    app/src/eink/res/values/strings.xml
 ```
 
-### Compose UI 优化
-```kotlin
-import androidx.compose.runtime.Composable
-import com.i.miniread.eink.EInkConfig
-import com.i.miniread.eink.EInkOptimized
-
-@Composable
-fun MyScreen() {
-    EInkOptimized {
-        // 自动应用 E-Ink 优化的内容
-        Text(
-            text = "Hello E-Ink",
-            color = EInkConfig.Colors.OnSurface
-        )
-    }
-}
-```
+E-Ink 的固定造型配方是**纯黑白 + 直角 + 2dp 线 + 零 elevation**，
+完整约束见 `AGENTS.md` §8 坑 17（设置页）与坑 18（Snackbar）。
+为何不再提供 `isEInkDevice()` / `refreshScreen()` 这类封装：它们全仓零引用，
+厂商 SDK 也从未接入，留着只会让人以为存在强制刷新的能力。
 
 ### 条件动画
 ```kotlin

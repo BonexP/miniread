@@ -163,7 +163,7 @@ M3 1.2.1 源码 `SnackbarTokens.ContainerColor = ColorSchemeKeyTokens.InverseSur
 
 **为什么不用 Dialog / ModalDrawer / Popup**：它们带 scrim（E-Ink 上是违反坑 18 的灰/半透明块），`DialogProperties` 无公开的 dim 开关（需 `DialogWindowProvider.dimAmount = 0` 绕窗），还引入独立窗口层 + 返回键 + 焦点复杂度；`ModalBottomSheet` 更带默认 slide 动画（残影）。in-Content Box 尾兄弟浮层天然无 scrim / 无窗口层，最利于 E-Ink。
 
-**E-Ink 无动画如何表达「下拉/滑出」**：`EInkConfig.DISABLE_ANIMATIONS = true`、`getAnimationSpec() = snap()` 是硬红线，真 `slideIn` / `animateDpAsState(Modifier.offset)` 会多次局刷产生残影。方案是**单帧瞬切 + 方向性 docking + 静态把手**：浮层一次出现，「下拉/滑出」由停靠边（顶/尾侧）与一条静态黑线 + 小矩形把手在单帧内表达，不靠运动。两 flavor 共用瞬切结构，标准版如需 `slideIn` 抛光则终态几何必须与瞬切一致（延续「E-Ink 只换样式、不重排」，坑 17/18/20）。浮层开合不改 WebView 尺寸 → 不触发重锚，恢复 Effect 的 key **绝不加** `showTypographyPanel` / `typography`（坑 13）。其余不变：编辑态 `rememberSaveable`（同坑 17）、E-Ink 只换黑白直角样式不重排、文案走 `reader_typography_*`（中英两文件 key 逐字一致）。
+**E-Ink 无动画如何表达「下拉/滑出」**：E-Ink 必须瞬切（`snap()`）而非插值动画，真 `slideIn` / `animateDpAsState(Modifier.offset)` 会多次局刷产生残影。⚠️ 原文此处写的是 `EInkConfig.DISABLE_ANIMATIONS = true` / `EInkConfig.getAnimationSpec()`，**该类已于 2026-12-01 删除**（issue #32），现行做法是 `if (BuildConfig.IS_EINK) snap<Float>() else spring<Float>()`。方案是**单帧瞬切 + 方向性 docking + 静态把手**：浮层一次出现，「下拉/滑出」由停靠边（顶/尾侧）与一条静态黑线 + 小矩形把手在单帧内表达，不靠运动。两 flavor 共用瞬切结构，标准版如需 `slideIn` 抛光则终态几何必须与瞬切一致（延续「E-Ink 只换样式、不重排」，坑 17/18/20）。浮层开合不改 WebView 尺寸 → 不触发重锚，恢复 Effect 的 key **绝不加** `showTypographyPanel` / `typography`（坑 13）。其余不变：编辑态 `rememberSaveable`（同坑 17）、E-Ink 只换黑白直角样式不重排、文案走 `reader_typography_*`（中英两文件 key 逐字一致）。
 
 > ⚠️ **v5（2026-11-20）已推翻本节两处**：① 「竖屏顶部下拉 / 横屏侧边滑出」的方向性 docking 被**统一 `align(Alignment.TopEnd)`** 取代；② 那条「静态把手」正是用户问的直角灰色方块，**已整个删除**（见下方 v5 小节①）。保留本节是为了记住「覆盖式浮层 + 瞬切 + 尾兄弟节点」这三条被验证过、v5 未改的结论；方向性 docking 与把手**不要**恢复。
 

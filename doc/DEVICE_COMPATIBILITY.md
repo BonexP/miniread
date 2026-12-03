@@ -1,6 +1,11 @@
 # 设备兼容性说明文档
 
-> **L2 参考**（2026-11-13 标注）。E-Ink 设备兼容性记录；`EInkConfig` / `EInkUtils` 的两 flavor 同名同签名属 [AGENTS.md](../AGENTS.md) §7 禁区，改动前先读该节。
+> **L2 参考**（2026-11-13 标注；2026-12-01 补注）。E-Ink 设备兼容性记录。
+>
+> ⚠️ **`EInkConfig` / `EInkUtils` 已于 2026-12-01 从仓库删除**（issue #32，全仓零引用），
+> 本文中凡引用这两个类的代码段均为**历史设计或未来接入参考**，不可直接使用。
+> 当前 flavor 差异只剩两条：`BuildConfig.IS_EINK` 条件参数 + `res/values*/` 同名资源替换
+> （见 [AGENTS.md](../AGENTS.md) §4 / §7）。「屏幕刷新控制」一节的免责声明已就地写明。
 
 ## 文档说明
 
@@ -300,11 +305,24 @@ fun ArticleDetailScreen(...) {
 
 ## 屏幕刷新控制
 
+> ⚠️ **本节全部为「未实现的规划」，不是当前代码状态。**
+>
+> `EInkUtils`（含 `RefreshMode` / `refreshScreen()` / `supportsRefreshControl()`）
+> **已于 2026-12-01 从仓库删除**（issue #32）。删除原因：厂商 SDK 从未接入，
+> 这些方法全是空实现且**全仓零调用**，留着只会让人误以为项目支持强制刷新。
+>
+> 目前 App 对墨水屏的优化只有两条真实机制：
+> 1. `EInkLightColorScheme`（纯黑白配色，见 `ui/theme/Theme.kt`）
+> 2. `if (BuildConfig.IS_EINK) snap() else spring()`（禁用动画）
+>
+> 下面的设备特定实现保留作为**未来接入参考**，代码不可直接使用。
+
 ### 当前实现状态
 
-#### EInkUtils 框架
+#### ~~EInkUtils 框架~~（已删除，以下为历史设计）
 
 ```kotlin
+// ⚠️ 此类已不存在，仅留作设计参考
 // eink/java/com/i/miniread/eink/EInkUtils.kt
 object EInkUtils {
     enum class RefreshMode {

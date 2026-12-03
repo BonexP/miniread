@@ -119,17 +119,11 @@ miniread/
 │       │   └── AndroidManifest.xml
 │       │
 │       ├── standard/                        # 标准版特定代码（7%）
-│       │   ├── java/com/i/miniread/eink/
-│       │   │   ├── EInkConfig.kt           # 空实现/兼容层
-│       │   │   └── EInkUtils.kt            # 空实现/兼容层
 │       │   └── res/values/
 │       │       ├── colors.xml              # 彩色主题资源
 │       │       └── strings.xml             # "MiniRead"
 │       │
 │       ├── eink/                            # E-Ink 版特定代码（8%）
-│       │   ├── java/com/i/miniread/eink/
-│       │   │   ├── EInkConfig.kt           # E-Ink 配置实现
-│       │   │   └── EInkUtils.kt            # E-Ink 工具实现
 │       │   └── res/values/
 │       │       ├── colors.xml              # 黑白主题资源
 │       │       └── strings.xml             # "MiniRead E-Ink"
@@ -433,26 +427,19 @@ fun ArticleScreen() {
 #### 规则 2: 完全不同的实现才分离
 
 ```kotlin
-// 适用场景：两个 flavor 的实现完全不同
-// 无法通过简单的 if/else 处理
+// ⚠️ 本仓库目前**没有**采用「同名文件替换 Java 实现」这一模式。
+//    EInkConfig / EInkUtils 已于 2026-12-01 删除（issue #32），
+//    flavor 差异全部走下面两条：
 
-// src/standard/java/com/i/miniread/eink/EInkUtils.kt
-object EInkUtils {
-    fun refreshScreen(mode: RefreshMode) {
-        // 标准版：空实现
-    }
-}
+// 1) 运行期：条件参数
+val animationSpec = if (BuildConfig.IS_EINK) snap<Float>() else spring<Float>()
 
-// src/eink/java/com/i/miniread/eink/EInkUtils.kt
-object EInkUtils {
-    fun refreshScreen(mode: RefreshMode) {
-        // E-Ink 版：实际实现
-        when (mode) {
-            RefreshMode.FULL -> triggerFullRefresh()
-            RefreshMode.PARTIAL -> triggerPartialRefresh()
-        }
-    }
-}
+// 2) 编译期：同名资源替换（无需任何 if）
+//    app/src/standard/res/values/colors.xml
+//    app/src/eink/res/values/colors.xml
+
+// 若将来确有「两个 flavor 实现完全不同」的需求，再用同名文件替换，
+// 但需先在 AGENTS.md §7 登记为禁区，并配套单测。
 ```
 
 #### 规则 3: 使用资源覆盖
@@ -554,7 +541,7 @@ fun EInkOptimized(
             LocalRippleTheme provides NoRippleTheme
         ) {
             DisposableEffect(Unit) {
-                EInkUtils.refreshScreen(RefreshMode.PARTIAL)
+                // E-Ink 无动画：直接瞬切，不做强制刷新（未接入厂商 SDK）
                 onDispose { }
             }
             content()

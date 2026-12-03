@@ -17,24 +17,20 @@ app/src/
 │   └── AndroidManifest.xml        # 基础 Manifest
 │
 ├── standard/                      # 标准版专属
-│   ├── java/
-│   │   └── com/i/miniread/eink/  # E-Ink 兼容层（空实现）
-│   │       ├── EInkConfig.kt
-│   │       └── EInkUtils.kt
 │   └── res/
 │       └── values/
 │           ├── colors.xml         # 标准版颜色主题
 │           └── strings.xml        # 标准版专属字符串
 │
 └── eink/                          # 墨水屏版专属
-    ├── java/
-    │   └── com/i/miniread/eink/  # E-Ink 优化实现
-    │       ├── EInkConfig.kt     # E-Ink 配置
-    │       └── EInkUtils.kt      # E-Ink 工具类
     └── res/
         └── values/
             ├── colors.xml         # E-Ink 优化的黑白配色
             └── strings.xml        # E-Ink 版专属字符串
+
+# ⚠️ 2026-12-01 起 src/{standard,eink}/java/ 下的 EInkConfig.kt / EInkUtils.kt
+#    已删除（issue #32，全仓零 import）。flavor 差异只剩上面这些资源文件，
+#    加上运行期的 BuildConfig.IS_EINK。旧文档里出现这两个类名即为过期。
 ```
 
 ## Build Variants 配置说明
@@ -127,32 +123,31 @@ if (BuildConfig.IS_EINK) {
 
 ### 4. E-Ink 版本优化要点
 
+> 本节的代码示例原用 `EInkConfig` / `EInkUtils`，两者已于 2026-12-01 删除（issue #32）。
+> 下面改为项目实际采用的写法：**条件参数 + 主题色**，不依赖任何封装类。
+
 #### 动画优化
 ```kotlin
-// 禁用或简化动画
-val animationSpec = if (EInkConfig.DISABLE_ANIMATIONS) {
-    snap()
-} else {
-    spring()
-}
+// E-Ink 无动画（残影），standard 正常动画
+val animationSpec = if (BuildConfig.IS_EINK) snap<Float>() else spring<Float>()
 ```
 
 #### 颜色优化
 ```kotlin
-// 使用 E-Ink 优化的颜色方案
+// E-Ink 恒用 EInkLightColorScheme（在 Theme.kt 里分派），业务代码直接读主题色；
+// 需要纯黑白的造型参数时用条件参数。
 val backgroundColor = if (BuildConfig.IS_EINK) {
-    EInkConfig.Colors.Background
+    Color.White
 } else {
     MaterialTheme.colorScheme.background
 }
 ```
 
-#### 刷新控制
+#### 刷新控制（**未实现**）
 ```kotlin
-// 定期执行全屏刷新以清除残影
-if (BuildConfig.IS_EINK && pageCount % EInkConfig.FULL_REFRESH_INTERVAL == 0) {
-    EInkUtils.refreshScreen(fullRefresh = true)
-}
+// 曾计划按页数定期全屏刷新，但厂商 SDK 从未接入，refreshScreen() 一直是空实现，
+// 已随 EInkUtils 一并删除。真要做时需先接 ONYX / 博阅等厂商 SDK。
+// 相关记录见 TECH_DEBT.md §3.4「未接入墨水屏厂商 SDK」。
 ```
 
 ### 5. 测试策略
@@ -261,7 +256,12 @@ Flavor 特定的资源会覆盖 main 中的同名资源。确保资源 ID 一致
 3. 实现必要的 flavor 特定代码
 
 ### Q5: E-Ink 版如何集成设备厂商 SDK？
-v1.0 未接入厂商墨水屏 SDK（ONYX / 博阅等）。E-Ink 版本通过高对比配色与禁用动画进行显示优化；`EInkUtils.refreshScreen()` 当前为占位实现，后续如需接入厂商 SDK，可在 `eink/` 源集的 `EInkUtils` 中扩展。
+**当前未接入**（ONYX / 博阅等）。E-Ink 版本仅通过高对比配色（`EInkLightColorScheme`）与
+禁用动画（`if (BuildConfig.IS_EINK) snap() else spring()`）做显示优化。
+
+⚠️ 原本预留的 `EInkUtils.refreshScreen()` 空实现已于 2026-12-01 删除（issue #32）——
+它从未被调用、厂商 SDK 也从未接入，留着只会让人误以为存在强制刷新能力。
+真要接入时新建实现即可，不必恢复那层壳。记录见 `TECH_DEBT.md` §3.4。
 
 ## 维护清单
 

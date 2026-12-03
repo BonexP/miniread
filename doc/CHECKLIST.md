@@ -18,11 +18,9 @@
 ### 源代码结构
 - [x] 创建了 `src/standard/` 目录
 - [x] 创建了 `src/eink/` 目录
-- [x] Standard flavor: `EInkConfig.kt`
-- [x] Standard flavor: `EInkUtils.kt`
-- [x] E-Ink flavor: `EInkConfig.kt`
-- [x] E-Ink flavor: `EInkUtils.kt`
-- [x] 两个 flavor 的 API 保持一致
+- [x] ~~Standard / E-Ink flavor 各一份 `EInkConfig.kt` + `EInkUtils.kt`~~
+      → **已删除**（2026-12-01，issue #32，全仓零引用）。flavor 差异现只有
+      `BuildConfig.IS_EINK` 条件参数 + `res/values*/` 编译期同名资源替换
 
 ### 资源文件
 - [x] Standard: `res/values/colors.xml`
@@ -59,8 +57,8 @@
 
 ### UI/UX 开发
 - [ ] E-Ink 版禁用或简化动画
-- [ ] E-Ink 版使用高对比度颜色
-- [ ] 使用 `EInkConfig.Colors` 而非硬编码颜色
+- [ ] E-Ink 版使用高对比度颜色（纯黑 / 纯白 + 直角 + 2dp 线，见 AGENTS.md §8 坑 17/18）
+- [ ] 配色走 `MaterialTheme.colorScheme` 或 `BuildConfig.IS_EINK` 条件参数，不硬编码
 - [ ] 考虑 E-Ink 屏幕的刷新特性
 
 ## 🧪 测试阶段检查
@@ -177,10 +175,10 @@
 
 - [ ] 没有硬编码的 flavor 判断
 - [ ] 使用 `BuildConfig.IS_EINK` 而非其他方式判断
-- [ ] 正确使用了 `EInkConfig` 和 `EInkUtils`
+- [ ] E-Ink 分支只换样式、不重排（差异全走 `val eink = BuildConfig.IS_EINK` 条件参数）
 - [ ] 资源命名遵循约定
 - [ ] 没有在 flavor 特定目录中放置共享代码
-- [ ] API 在所有 flavor 中保持一致
+- [ ] 资源 key 在 `values` 与 `values-zh` 中逐字一致
 - [ ] 有适当的注释和文档
 
 ## ⚠️ 常见问题检查
