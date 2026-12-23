@@ -77,7 +77,7 @@ Manifest 未注册宿主 Activity（`AndroidManifest.xml` 只有 `MainActivity`�
 
 阅读页由「固定 ~980px 布局视口 + 缩放贴合」改为**真实设备宽度**的响应式渲染，三条红线：
 
-- `assets/template.html` **必须**保留 `<meta name="viewport" content="width=device-width, initial-scale=1">` 与 `<style>html { font-size: 6.4px; }</style>` rem 基数（`6.4 = 16 × 0.4`，系数 0.4 即旧模型 WebView 宽 ÷ 980px ≈ 0.399）。⚠️ **删除 rem 基数会让全部 rem 字号整体放大 ~2.5 倍**，删除 viewport meta 会让页面退回固定布局视口、旋转不重排。
+- `assets/template.html` **必须**保留 `<meta name="viewport" content="width=device-width, initial-scale=1">` 与 `<style>html { font-size: 6.4px; }</style>` rem 基数（`6.4 = 16 × 0.4`，系数 0.4 即旧模型 WebView 宽 ÷ 980px ≈ 0.399）。⚠️ **删除 rem 基数会让全部 rem 字号整体放大 ~2.5 倍**，删除 viewport meta 会让页面退回固定布局视口、旋转不重排。还必须保留 CSP `<meta http-equiv="Content-Security-Policy" content="script-src 'none'">`：Miniflux 正文按不可信 HTML 处理，禁止正文脚本执行；主题/排版就地刷新与自动已读依赖原生 `evaluateJavascript`（按 Chromium 语义不受页面 CSP 限制），修改 CSP 或升级 WebView 必须真机回归这两条热更新路径。
 - **禁止**在 Android 侧按 `screenWidthDp >= 600` 判定后**条件注入** `tablet_styles.css`：`loadHtmlContentAsync` 必须**无条件注入**（读取后走进程级缓存 `cachedTabletCss`）。条件注入会导致旋转后不重排、手机横屏被误按平板限宽。
 - `assets/tablet_styles.css` 的媒体查询**必须**带高度守卫：`(min-width:600px) and (min-height:480px)`、`(min-width:840px) and (min-height:480px)`。高度守卫用于排除 WebView 高度通常仅 200~350px 的**手机横屏**。⚠️ 深色平板块**不在此文件**——它已迁入 `customdark.css`（见坑 16），本文件只保留布局与浅色样式。**引用块例外**：`blockquote` 的颜色不写在本文件，浅色在 `custom.css` 末尾的平板断点块、深色在 `customdark.css` 的基础规则（见坑 16）。
 - 是否生效完全交给 CSS 媒体查询，按**真实视口**（宽 = WebView 内容区宽度，CSS px = dp）决定；块内字号已全部改为 `px`，不依赖 rem 基数。
@@ -318,4 +318,3 @@ v4 之后用户在真机上仍报五个问题，逐条确认都是**范式层**�
 5. `buildCss()` 在展示序上 `max-width` 严格递增（把「UI 顺序」与「CSS 实际效果」焊死，防止改了一边忘另一边）；
 6. **`width css uses percent not em`（v6 防回退）**：断言 `buildCss()` 输出 `max-width:85%`，且不含 `max-width:\d+em` / `max-width:\d+px` —— 一旦有人改回字号相关单位立刻失败；
 7. 字号 `FONT_SCALES` 严格递增，且显示值（百分比）→ `textZoomFor` 严格单调、默认档仍是 125。
-

@@ -37,10 +37,10 @@
 
 | 主题 | 不可改的红线 |
 | --- | --- |
-| 版本号 | 唯一来源 `app/build.gradle.kts` 的 `appVersionName` / `appVersionCode`（当前 **1.4.0 / 140**）；**禁止** flavor 或 release 加 `versionNameSuffix`，仅 debug 允许 `-debug` |
+| 版本号 | 唯一来源 `app/build.gradle.kts` 的 `appVersionName` / `appVersionCode`（当前 **1.4.1 / 141**）；**禁止** flavor 或 release 加 `versionNameSuffix`，仅 debug 允许 `-debug` |
 | 文案 | 所有用户可见文案（含 `contentDescription` / Snackbar / Toast / 对话框）走 `res/values`（英）+ `res/values-zh`（中），两文件 key 逐字一致；**禁止 Kotlin 硬编码**；`stringResource()` 只能在 `@Composable` 作用域；不要定义 `app_name` |
 | E-Ink 底栏 | `BottomAppBar` 必须 `Modifier.height(48.dp)` + `tonalElevation = 0.dp` + `contentPadding`（回归点 `3707759`） |
-| 阅读页视口 | `template.html` 必须保留 `<meta name="viewport" content="width=device-width, initial-scale=1">` 与 `html { font-size: 6.4px; }`；`tablet_styles.css` **无条件注入**，媒体查询带 `(min-width:600px) and (min-height:480px)` / `840px` 高度守卫 |
+| 阅读页视口 | `template.html` 必须保留 `<meta name="viewport" content="width=device-width, initial-scale=1">` 与 `html { font-size: 6.4px; }`；必须保留 CSP `<meta http-equiv="Content-Security-Policy" content="script-src 'none'">`（原生 `evaluateJavascript` 热更新依赖，升级 WebView 需真机回归）；`tablet_styles.css` **无条件注入**，媒体查询带 `(min-width:600px) and (min-height:480px)` / `840px` 高度守卫 |
 | 阅读页主题 | `ReaderThemeResolver.isDarkMode(isEink, systemNightMode)` 是**唯一判据**，两处调用点都要走；`custom.css` 与 `customdark.css` 各保持 **0 处 `prefers-color-scheme`** |
 | 阅读页排版（#19） | 面板是**覆盖式浮层**（v5，2026-11-20 改形态）：**四形态统一锚定右上角** `align(TopEnd)`（贴正文内容区右上角、`Aa` 正下方；不再竖顶/横侧两套、不再有 `isTablet`/`isLandscape` 分支与 0.55/0.62、0.70/0.75 比例），宽度上限 `560.dp`、高度**只封顶** `heightIn(max = maxHeight)` + 内层滚动；挂正文 `Box` **尾兄弟节点**（绝不包住 WebView）；**遮挡正文为既定取舍**，覆盖不挤走正文高度（避免平板横屏 WebView 被压到 <480px 跌破平板 CSS 守卫而真实重排）；E-Ink 瞬切（snap）**无动画、无 scrim、无阴影**，不用 Dialog / ModalDrawer / Popup / DropdownMenu / 半透明遮罩；**没有 drag handle**（v5 删除 `TypographyDockHandle`——直角/8dp/不可拖且画在停靠边反面的假 affordance；M3 1.2.1 的 `DragHandle` 默认值在 `internal` token，app 不可引用）。**六段必须单行排布**（v4：符号 28dp 在左 + 控件 `weight(1f)`），**步进器按钮必须显式 `contentPadding = PaddingValues(0.dp)`**（`Modifier.size(48.dp)` 锁宽 + M3 默认 24dp×2 内边距 = 内容宽 0，`+/−` 字形不渲染，真机只有空框）。**字号与行宽都是 `+/−` 索引步进器**（v5：行宽放弃四档按钮，四等分后文本预算仅 ~42.6dp，英文 `Narrow`/`Medium` 在系统字号 1.15× 必裁且窄面板降 2×2 → 步进器结构上不可能换行）；**字号档位文案是数值百分比**（`85%/100%/120%/150%` = `FONT_SCALES` 字面值，**不用**「小/默认/大/特大」定性词、**不按设备算 px**）；**行宽档位语义必须单调**（v6：`WIDTH_PERCENT = [0,55,70,85]` —— `max-width:百分比`，索引 0 = 不限，UI 展示序 `WIDTH_STEP_ORDER = [1,2,3,0]` → 窄/中/宽/全宽，`全宽` 显示在最右端。**不要用 `em`/`px`**：v5 的 `[0,18,21,23]em` 在平板实测「宽」只有 280dp / 占 WebView 40%，而「全宽」667dp / 95%，一档差 2.4 倍——`em` 经 `body{font-size:18px/19px}` 与 WebView text autosizing 双重放大后既测不准也调不稳；百分比只参与布局计算，与字号/设备解耦，单调性天然成立，**不再需要按 cap 反解安全界**）。排版表 `<style id="miniread-typo-css">` **只写尺寸、不写颜色**，位于主题表 / 平板表**之后**；调节**就地替换 textContent，绝不重建 HTML**（`loadDataWithBaseURL` 只在 `LaunchedEffect(htmlContent)`）；字号统一走 `WebSettings.textZoom`（手机 rem 基数 + 平板 px 两套模型，CSS 改字号会「手机变了平板没变」）；行宽用 `max-width`+`margin:0 auto` 不写死 width；调节后必须**重锚**（取改动前快照 → `SCROLL_LAYOUT_SETTLE_DELAY_MS` → `ReadingPositionResolver.resolve` → `scrollTo` 一次 + `scrollGuardUntil`），且**不把排版配置或面板可见性加进恢复 Effect 的 key** |
 | 导航 | **单一 NavHost**（rail / 手机共用）；`if (useNavigationRail)` 只切 `AppNavigationRail`；**不要改回 if/else 两份** |
@@ -90,7 +90,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 
 ### 版本号唯一来源
 
-- **唯一来源**：`app/build.gradle.kts` 顶部的 `appVersionName` / `appVersionCode`（当前 **1.4.0 / 140**）。
+- **唯一来源**：`app/build.gradle.kts` 顶部的 `appVersionName` / `appVersionCode`（当前 **1.4.1 / 141**）。
 - 不要在别处硬编码版本；`versionName` / `versionCode` 直接引用这两个 extra 值。
 
 ---
@@ -260,7 +260,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
     另：`resolve()` 的贴底吸附只在 `saved.viewportHeight` 可信（`0 < viewport <= contentHeight`）时生效；阅读页视口自 v1.0.3+ 为**响应式**（坑 15），旋转会**真实重排**——这正是文档比例换算恢复机制存在的意义，不要新增弱判据或绕过 `needsRestoreAfterLayoutChange`。
 14. **NavHost 子树重建问题**（✅ 2026-10-13 修复，见坑 7）：已通过合并为**单一 NavHost** 根治。**验收判据**：旋转后 logcat **不应**再出现 `Page finished loading`，而应出现 `Layout change: native position ok ... skip restore`。
 15. **阅读页响应式渲染红线**（2026-10-13 起）：三条红线——
-    - `assets/template.html` **必须**保留 `<meta name="viewport" content="width=device-width, initial-scale=1">` 与 `<style>html { font-size: 6.4px; }</style>` rem 基数（`6.4 = 16 × 0.4`）。⚠️ **删除 rem 基数会让全部 rem 字号放大 ~2.5 倍**，删除 viewport meta 会让页面退回固定布局视口、旋转不重排。
+    - `assets/template.html` **必须**保留 `<meta name="viewport" content="width=device-width, initial-scale=1">` 与 `<style>html { font-size: 6.4px; }</style>` rem 基数（`6.4 = 16 × 0.4`）。⚠️ **删除 rem 基数会让全部 rem 字号放大 ~2.5 倍**，删除 viewport meta 会让页面退回固定布局视口、旋转不重排。还必须保留 CSP `<meta http-equiv="Content-Security-Policy" content="script-src 'none'">`：Miniflux 正文按不可信 HTML 处理，禁止正文脚本执行；主题/排版就地刷新与自动已读依赖原生 `evaluateJavascript`（按 Chromium 语义不受页面 CSP 限制），修改 CSP 或升级 WebView 必须真机回归这两条热更新路径。
     - **禁止**在 Android 侧按 `screenWidthDp >= 600` 判定后**条件注入** `tablet_styles.css`：`loadHtmlContentAsync` 必须**无条件注入**（读取后走进程级缓存 `cachedTabletCss`）。
     - `assets/tablet_styles.css` 的媒体查询**必须**带高度守卫：`(min-width:600px) and (min-height:480px)`、`(min-width:840px) and (min-height:480px)`（排除手机横屏）。⚠️ 深色平板块**不在此文件**（已迁入 `customdark.css`，见坑 16）；**引用块例外**：`blockquote` 颜色不写在本文件，浅色在 `custom.css` 末尾平板断点块、深色在 `customdark.css` 基础规则。块内字号已全改 `px`，不依赖 rem 基数。
 16. **E-Ink 正文主题红线**（2026-10-17 起，issue #12）：Compose 侧 E-Ink 恒用 `EInkLightColorScheme`，WebView 正文必须同步。两条红线——

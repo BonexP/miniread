@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-23
+
+### Fixed
+- **API 25 兼容**：列表页发布时间改用 `ArticleHtml.formatPublishedAt`（`SimpleDateFormat`），删除 `java.time` 与 `@RequiresApi(O)`，修复 Android 7.1 打开今日/条目列表崩溃。
+- **登录与启动**：新增 `ServerUrl.normalize`（自动补 scheme/尾斜杠、保留子路径、拒绝 userinfo/query/fragment）；登录页增加 URL 校验与 token 输入遮掩；`MainActivity` 改为单点启动初始化，消除冷启动闪登录页与双初始化竞态，去掉组合体中对 Retrofit 的重复初始化。
+- **阅读页**：自动已读判定统一使用 CSS 坐标系（`document.body.scrollHeight <= window.innerHeight`）；加载失败显示本地化错误与重试（`articleError`），不再永久停留在“加载中”或污染分类页；分享/外链对空与非法 URL 做保护，非 http(s) 导航阻止 WebView 内部加载。
+- **列表状态**：`MinifluxViewModel` 用请求令牌丢弃过期响应并成为 `currentEntryList` 唯一维护者，修复 Today 上一篇/下一篇失效与跨屏列表乱序；分类请求合并为一次并同时刷新分类列表与计数；Feed 未读计数请求失败保留旧值、未加载时显示全部订阅源；Feed 编辑排序不被计数刷新重置；标记订阅源/分类已读成功后刷新对应计数。
+- **网络接口**：去掉 `markFeedAsRead` / `toggleEntryBookMark` 的前导斜杠（修复带子路径的 Miniflux 实例）；`deleteFeed` 返回 `Response<Void?>` 以安全处理 204 空响应；Retrofit 初始化统一经 `ServerUrl.normalize` 且日志不再输出完整 URL。
+- **WebView 与拦截加固**：`template.html` 增加 CSP `script-src 'none'`，WebView 关闭 file/content 访问，拦截配置改用 `rememberUpdatedState` 避免陈旧闭包；成功拦截响应关闭时归还 OkHttp 连接；MIME/charset 判定抽为 `InterceptMime`。
+
+### Changed
+- 清理根目录与 app 模块中被 `PREFER_SETTINGS` 忽略的 `repositories` 声明；CI 增加 Gradle 缓存、并发组、超时和最小权限，release keystore 解码改到 `$RUNNER_TEMP`。
+- 同步文档口径：测试 19 个文件 / **284 个用例**、main Kotlin 文件 41 个，并在 `AGENTS.md` / `KNOWN_PITFALLS.md` 记录模板 CSP 约束。
+
+### Tests
+- 纯 JVM 单测 253 → **284 例**（新增 `ServerUrlTest` 22 例、`InterceptMimeTest` 9 例）；双 flavor 单测与 Debug 构建通过。
+
 ## [1.4.0] - 2026-12-01
 
 ### Changed
@@ -306,7 +323,8 @@ MiniRead 首个正式稳定版本。本次发布将版本语义修正为 SemVer 
 
 ---
 
-[Unreleased]: https://github.com/BonexP/miniread/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/BonexP/miniread/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/BonexP/miniread/releases/tag/v1.4.1
 [1.4.0]: https://github.com/BonexP/miniread/releases/tag/v1.4.0
 [1.3.1]: https://github.com/BonexP/miniread/releases/tag/v1.3.1
 [1.3.0]: https://github.com/BonexP/miniread/releases/tag/v1.3.0
