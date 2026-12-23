@@ -3,6 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- 最小 CSP：禁止正文 HTML 内的脚本执行（Miniflux 正文不可信）。
+         ⚠️ 原生 evaluateJavascript 热更新（主题/排版 CSS 注入、自动已读判定）依赖 WebView
+         原生通道；虽按 Chromium 语义不受页面 CSP 限制，但改动本行或升级 WebView 时必须真机回归。 -->
+    <meta http-equiv="Content-Security-Policy" content="script-src 'none'">
     <style>
         /* 响应式渲染的 rem 基数：16px × 0.4 = 6.4px。
            系数 0.4 来自旧「固定 980px 布局视口 + 缩放贴合」模型的换算

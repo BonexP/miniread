@@ -1,6 +1,5 @@
 package com.i.miniread
 
-import android.os.Build
 import android.app.Activity
 import android.os.Bundle
 import android.util.Log
@@ -10,7 +9,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -51,7 +49,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -74,13 +71,13 @@ import com.i.miniread.ui.adaptive.AppNavigationRail
 import com.i.miniread.ui.theme.MinireadTheme
 import com.i.miniread.util.DataStoreManager
 import com.i.miniread.util.InterceptionRuntime
+import com.i.miniread.util.ServerUrl
 import com.i.miniread.viewmodel.MinifluxViewModel
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MinifluxViewModel by viewModels()
 
-    @RequiresApi(Build.VERSION_CODES.O)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -89,28 +86,6 @@ class MainActivity : ComponentActivity() {
             Log.d("MainActivity", "DataStoreManager initialized successfully")
         } catch (e: Exception) {
             Log.e("MainActivity", "Error initializing DataStoreManager", e)
-        }
-
-        // 使用协程读取存储的数据
-        lifecycleScope.launch {
-            try {
-                val savedBaseUrl = DataStoreManager.getBaseUrl()
-                val savedAuthToken = DataStoreManager.getApiToken()
-                Log.d("MainActivity", "Loaded: baseUrl=$savedBaseUrl, token=${if(savedAuthToken.isNotEmpty()) "exists" else "empty"}")
-
-                // 初始化定向拦截运行时快照（baseUrl + 4 个 intercept_* key）
-                InterceptionRuntime.load()
-
-                if (savedBaseUrl.isNotEmpty() && savedAuthToken.isNotEmpty()) {
-                    // 如果存在已保存的 baseUrl 和 authToken，则初始化 Retrofit 和 ViewModel
-                    RetrofitInstance.initialize(savedBaseUrl)
-                    viewModel.setAuthToken(savedAuthToken)
-                    viewModel.fetchFeeds()
-                    viewModel.fetchCategories()
-                }
-            } catch (e: Exception) {
-                Log.e("MainActivity", "Error loading saved credentials", e)
-            }
         }
 
         setContent {
@@ -181,7 +156,6 @@ sealed class Screen(val route: String, @StringRes val labelRes: Int) {
     data object SettingsHelp : Screen("settingsHelp", R.string.nav_settings_help)
 }
 
-@RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 fun MainContent(viewModel: MinifluxViewModel) {
@@ -195,9 +169,8 @@ fun MainContent(viewModel: MinifluxViewModel) {
     val windowSizeClass = calculateWindowSizeClass(context as Activity).widthSizeClass
     val unlockedMsg = stringResource(R.string.settings_hidden_unlocked)
 
-    var isLoggedIn by remember { mutableStateOf(false) }
-    var baseUrl by remember { mutableStateOf("") }
-    var authToken by remember { mutableStateOf("") }
+    // null = 正在读取本地存储（不渲染登录页，避免闪屏）；true/false = 已确定登录态
+    var isLoggedIn by remember { mutableStateOf<Boolean?>(null) }
 
     // 隐藏入口：连续点击顶栏标题 7 次解锁高级设置页
     var titleTapCount by remember { mutableStateOf(0) }
@@ -209,36 +182,79 @@ fun MainContent(viewModel: MinifluxViewModel) {
     // 用 rememberSaveable：旋转 / 配置变化后仍保持展开态（§8 坑 17 同款）。
     var showTypographyPanel by rememberSaveable { mutableStateOf(false) }
 
-    // 初始化时读取 DataStore 数据
+    // 启动时唯一一次读取本地存储并初始化 Retrofit（onCreate 不再并行做同样的事，
+    // 避免双重初始化竞态；本 Effect 取代了原先的组合体每帧 RetrofitInstance.initialize）。
     LaunchedEffect(Unit) {
-        baseUrl = DataStoreManager.getBaseUrl()
-        authToken = DataStoreManager.getApiToken()
-        isLoggedIn = baseUrl.isNotEmpty() && authToken.isNotEmpty()
+        var loggedIn = false
+        try {
+            val savedBaseUrl = DataStoreManager.getBaseUrl()
+            val savedToken = DataStoreManager.getApiToken()
+            val normalized = ServerUrl.normalize(savedBaseUrl)
+            if (normalized != null) {
+                // 迁移：旧版本可能存了未规范化（无尾斜杠等）的地址，写回规范化值
+                if (normalized != savedBaseUrl) {
+                    runCatching { DataStoreManager.setBaseUrl(normalized) }
+                        .onFailure { Log.e("MainActivity", "Failed to migrate saved base URL", it) }
+                }
+                val initResult = runCatching { RetrofitInstance.initialize(normalized) }
+                if (initResult.isSuccess && savedToken.isNotEmpty()) {
+                    viewModel.setAuthToken(savedToken)
+                    viewModel.fetchFeeds()
+                    viewModel.fetchCategories()
+                    loggedIn = true
+                } else if (initResult.isFailure) {
+                    Log.e(
+                        "MainActivity",
+                        "Error initializing API from saved base URL",
+                        initResult.exceptionOrNull()
+                    )
+                }
+            } else if (savedBaseUrl.isNotEmpty()) {
+                Log.w("MainActivity", "Saved base URL is invalid; falling back to login")
+            }
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Error loading saved credentials", e)
+        }
+        // 初始化定向拦截运行时快照（baseUrl + 4 个 intercept_* key）。
+        // 放在 baseUrl 迁移写回之后、isLoggedIn 翻转之前：拦截判定用的是规范化后的地址，
+        // 且已登录 UI 首帧就能拿到快照（ArticleDetailScreen / 隐藏设置页均观察其 StateFlow）。
+        try {
+            runCatching { InterceptionRuntime.load() }
+                .onFailure { Log.e("MainActivity", "Error loading interception runtime", it) }
+        } finally {
+            isLoggedIn = loggedIn
+        }
     }
 
-    if (!isLoggedIn) {
+    if (isLoggedIn == null) {
+        // 正在读存储：保持空白，不渲染登录页
+    } else if (!isLoggedIn!!) {
         LoginScreen(viewModel = viewModel) { url, token ->
-            // 登录成功时保存 baseUrl 和 authToken
-            baseUrl = url
-            authToken = token
             scope.launch {
-                DataStoreManager.setBaseUrl(url)
-                DataStoreManager.setApiToken(token)
-                // baseUrl 变更后刷新定向拦截运行时快照
-                InterceptionRuntime.refreshBaseUrl()
+                val normalized = ServerUrl.normalize(url)
+                if (normalized == null || token.isEmpty()) {
+                    Log.e("MainActivity", "Login rejected: invalid server URL or empty token")
+                    return@launch
+                }
+                // 落盘 + 构建 Retrofit 全部成功后才切换登录态；失败只记日志并留在登录页
+                val result = runCatching {
+                    DataStoreManager.setBaseUrl(normalized)
+                    DataStoreManager.setApiToken(token)
+                    RetrofitInstance.initialize(normalized)
+                    // baseUrl 变更后刷新定向拦截运行时快照
+                    InterceptionRuntime.refreshBaseUrl()
+                }
+                result.onSuccess {
+                    viewModel.setAuthToken(token)
+                    viewModel.fetchFeeds()
+                    viewModel.fetchCategories()
+                    isLoggedIn = true
+                }.onFailure {
+                    Log.e("MainActivity", "Login failed: could not persist credentials", it)
+                }
             }
-            // 初始化 Retrofit 和 ViewModel
-            RetrofitInstance.initialize(baseUrl)
-            viewModel.setAuthToken(authToken)
-            viewModel.fetchFeeds()
-            viewModel.fetchCategories()
-
-            isLoggedIn = true
         }
     } else {
-
-        RetrofitInstance.initialize(baseUrl)
-
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = navBackStackEntry?.destination?.route
 

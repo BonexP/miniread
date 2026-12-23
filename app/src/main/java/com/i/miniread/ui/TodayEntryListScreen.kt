@@ -1,7 +1,5 @@
 package com.i.miniread.ui
 
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -22,7 +20,6 @@ import androidx.navigation.NavController
 import com.i.miniread.R
 import com.i.miniread.viewmodel.MinifluxViewModel
 
-@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun TodayEntryListScreen(
     viewModel: MinifluxViewModel,
@@ -35,7 +32,6 @@ fun TodayEntryListScreen(
     // 在进入此屏幕时仅加载当天条目
     LaunchedEffect(Unit) {
         viewModel.fetchTodayEntries()
-        viewModel.setCurrentEntryList(entries = todayEntries )
     }
 
     if (todayEntries.isEmpty()) {

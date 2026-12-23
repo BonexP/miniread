@@ -47,8 +47,8 @@ object ArticleHtml {
      * 把 Miniflux 的 RFC3339 发布时间转成**指定时区**的 `yyyy-MM-dd HH:mm`。
      *
      * ⚠️ 用 `java.text` 而不是 `java.time`：`minSdk = 25` 且未启用 core library desugaring，
-     * `java.time` 需要 API 26（项目里 `EntryListScreen.localizePublishTime` 的
-     * `@RequiresApi(O)` 就是这个约束）。这里走 `SimpleDateFormat` 可以不引新的 API 下限。
+     * `java.time` 需要 API 26。列表页的发布时间也统一复用本函数（`SimpleDateFormat`），
+     * 不要在 UI 层直接引入 `java.time`。
      *
      * @param raw Miniflux 的 `published_at`（形如 `2026-10-17T04:34:56Z`）
      * @param timeZone 目标时区，默认设备时区；单测固定传 `Asia/Shanghai`

@@ -33,8 +33,8 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
     private val _categories = MutableLiveData<List<Category>>()
     val categories: LiveData<List<Category>> get() = _categories
 
-    private val _error = MutableLiveData<String?>()
-    val error: LiveData<String?> get() = _error
+    private val _articleError = MutableLiveData<Boolean>(false)
+    val articleError: LiveData<Boolean> get() = _articleError
 
     private val _selectedEntry = MutableLiveData<Entry?>()
     val selectedEntry: LiveData<Entry?> get() = _selectedEntry
@@ -49,6 +49,10 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
     val feedUnreadCounts: LiveData<Map<Int, Int>> get() = _feedUnreadCounts
 
     private val currentEntryList = mutableStateListOf<Entry>()
+
+    // 条目列表请求令牌：仅主线程读写（viewModelScope 默认 Main.immediate 调度）。
+    // 每次真实列表请求自增；响应回来时令牌不是最新值即视为过期并整份丢弃。
+    private var entriesRequestSeq = 0L
 
     // ===== 阅读进度（entryId -> 滚动快照）=====
     // 刻意使用普通 LinkedHashMap 而非 Compose 可观察容器：滚动是高频事件，
@@ -80,13 +84,15 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun loadEntryById(entryId: Int) {
+        _articleError.value = false
         viewModelScope.launch {
             try {
                 val entry = RetrofitInstance.api.getEntry(_authToken.value ?: "", entryId)
                 _selectedEntry.postValue(entry)
-
+                _articleError.value = false
             } catch (e: Exception) {
-                _error.postValue("Failed to load entry: ${e.message}")
+                Log.e("MinifluxViewModel", "Error loading entry $entryId", e)
+                _articleError.value = true
             }
         }
     }
@@ -215,6 +221,7 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                 "MinifluxViewModel",
                 "Fetching entries, status: $status, categoryId: $categoryId"
             )
+            val requestId = ++entriesRequestSeq
             viewModelScope.launch {
                 try {
                     val response = RetrofitInstance.api.getEntries(token, status, categoryId)
@@ -222,11 +229,11 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                         "MinifluxViewModel",
                         "Entries fetched successfully: ${response.entries.size} items"
                     )
-                    _entries.postValue(response.entries)
+                    applyEntriesResult(requestId, response.entries)
                 } catch (e: Exception) {
                     Log.d("MinifluxViewModel", "Response: ")
                     Log.e("MinifluxViewModel", "Error fetching entries", e)
-                    _entries.postValue(emptyList())
+                    applyEntriesResult(requestId, null)
                 }
             }
         } ?: Log.d("MinifluxViewModel", "No auth token available, cannot fetch entries")
@@ -243,6 +250,7 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                 "MinifluxViewModel",
                 "Fetching entries, status: $status"
             )
+            val requestId = ++entriesRequestSeq
             viewModelScope.launch {
                 try {
                     val response = RetrofitInstance.api.getFeedEntries(
@@ -257,11 +265,11 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                         "MinifluxViewModel",
                         "Entries fetched successfully: ${response.entries.size} items"
                     )
-                    _entries.postValue(response.entries)
+                    applyEntriesResult(requestId, response.entries)
                 } catch (e: Exception) {
                     Log.d("MinifluxViewModel", "Response: ")
                     Log.e("MinifluxViewModel", "Error fetching entries", e)
-                    _entries.postValue(emptyList())
+                    applyEntriesResult(requestId, null)
                 }
             }
         } ?: Log.d("MinifluxViewModel", "No auth token available, cannot fetch entries")
@@ -326,6 +334,7 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                 "MinifluxViewModel",
                 "Fetching today's entries, status: $status"
             )
+            val requestId = ++entriesRequestSeq
             viewModelScope.launch {
                 try {
                     val befeore24h = TimeWindow.publishedAfterForLast24h(System.currentTimeMillis())
@@ -337,11 +346,11 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                         "MinifluxViewModel",
                         "Entries fetched successfully: ${response.entries.size} items"
                     )
-                    _entries.postValue(response.entries)
+                    applyEntriesResult(requestId, response.entries)
                 } catch (e: Exception) {
                     Log.d("MinifluxViewModel", "Response: ")
                     Log.e("MinifluxViewModel", "Error fetching entries", e)
-                    _entries.postValue(emptyList())
+                    applyEntriesResult(requestId, null)
                 }
             }
         } ?: Log.d("MinifluxViewModel", "No auth token available, cannot fetch entries")
@@ -359,6 +368,14 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                         "MinifluxViewModel",
                         "Category marked successfully: ${response.isSuccessful} "
                     )
+                    if (response.isSuccessful) {
+                        fetchCategoriesUnreadCount()
+                    } else {
+                        Log.e(
+                            "MinifluxViewModel",
+                            "Error mark Category: HTTP ${response.code()}"
+                        )
+                    }
                 } catch (e: Exception) {
                     Log.e("MinifluxViewModel", "Error mark Category", e)
                 }
@@ -383,6 +400,9 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                         unreadCounts[category.id] = categoryUnreadCount ?: 0
                     }
 
+                    // 分类与未读计数来自同一次 getCategories 响应，一并发布：
+                    // 顶栏刷新 / 进入分类页只调本方法即可同时更新列表与计数
+                    _categories.postValue(categories)
                     _categoryUnreadCounts.postValue(unreadCounts)
                 } catch (e: Exception) {
                     Log.e("MinifluxViewModel", "Error fetching unread entry counts by category", e)
@@ -412,7 +432,7 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                     _feedUnreadCounts.postValue(unreadCounts)
                 } catch (e: Exception) {
                     Log.e("MinifluxViewModel", "Error fetching unread entry counts by feed", e)
-                    _feedUnreadCounts.postValue(emptyMap())
+                    // 失败保留上次计数；不发空 Map，避免 UI 误判“全部已读”
                 }
             }
         } ?: Log.d("MinifluxViewModel", "No auth token available, cannot fetch unread entry counts by feed")
@@ -446,6 +466,14 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                         "MinifluxViewModel",
                         "Mark feed as read successfully: ${response.code()==204} "
                     )
+                    if (response.isSuccessful) {
+                        fetchFeedsUnreadCount()
+                    } else {
+                        Log.e(
+                            "MinifluxViewModel",
+                            "Error mark feed as read: HTTP ${response.code()}"
+                        )
+                    }
                 } catch (e: Exception) {
                     Log.e("MinifluxViewModel", "Error mark feed as read", e)
                 }
@@ -454,12 +482,23 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
     }
 
 
-    // 确保Entry ID类型一致
-    fun setCurrentEntryList(entries: List<Entry>) {
+    /**
+     * 条目列表的唯一写入点：真实列表 fetch（按分类 / 按 feed / 今日）的成功与失败都经这里
+     * 同步更新 currentEntryList（翻篇导航用）并发布 _entries（UI 用）。
+     * - requestId 已过期（已有更新的列表请求发出）→ 整份丢弃，不覆盖新列表；
+     * - entries 为 null 表示失败：仅当仍是当前请求时才清空列表。
+     */
+    private fun applyEntriesResult(requestId: Long, entries: List<Entry>?) {
+        if (requestId != entriesRequestSeq) {
+            Log.d("MinifluxViewModel", "Dropping stale entries response: requestId=$requestId, latest=$entriesRequestSeq")
+            return
+        }
         currentEntryList.clear()
-        currentEntryList.addAll(entries)
-        Log.d("setCurrentEntryList", "Set current list: now list is ${entries.map { it.id }}")
-
+        if (entries != null) {
+            currentEntryList.addAll(entries)
+        }
+        Log.d("MinifluxViewModel", "applyEntriesResult: success=${entries != null}, now list is ${currentEntryList.map { it.id }}")
+        _entries.postValue(entries ?: emptyList())
     }
 
     // MinifluxViewModel.kt

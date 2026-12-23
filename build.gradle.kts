@@ -4,6 +4,3 @@ plugins {
     alias(libs.plugins.jetbrains.kotlin.android) apply false
 
 }
-repositories {
-    google()
-}

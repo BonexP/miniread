@@ -1,8 +1,6 @@
 package com.i.miniread.ui
 
-import android.os.Build
 import android.util.Log
-import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
@@ -42,13 +40,10 @@ import androidx.navigation.NavController
 import com.i.miniread.BuildConfig
 import com.i.miniread.R
 import com.i.miniread.network.Entry
+import com.i.miniread.util.ArticleHtml
 import com.i.miniread.viewmodel.MinifluxViewModel
-import java.time.OffsetDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
-@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun EntryListScreen(
     viewModel: MinifluxViewModel,
@@ -84,8 +79,6 @@ fun EntryListScreen(
             )
         }
     } else {
-        LaunchedEffect(entries) { viewModel.setCurrentEntryList(entries) }
-
         LazyColumn(modifier = Modifier.padding(16.dp)) {
             items(entries) { entry ->
                 EntryItem(viewModel, entry, onClick = {
@@ -97,7 +90,6 @@ fun EntryListScreen(
     }
 }
 
-@RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun EntryItem(viewModel: MinifluxViewModel, entry: Entry, onClick: () -> Unit) {
     val isVisible = remember { mutableStateOf(true) }
@@ -185,9 +177,9 @@ fun EntryItem(viewModel: MinifluxViewModel, entry: Entry, onClick: () -> Unit) {
                     style = MaterialTheme.typography.titleMedium,
                     color = miniCardSecondaryColor()
                 )
-                entry.published_at?.let {
+                ArticleHtml.formatPublishedAt(entry.published_at)?.let {
                     Text(
-                        text = localizePublishTime(it),
+                        text = it,
                         style = MaterialTheme.typography.titleMedium,
                         color = miniCardSecondaryColor()
                     )
@@ -196,20 +188,4 @@ fun EntryItem(viewModel: MinifluxViewModel, entry: Entry, onClick: () -> Unit) {
         }
 
     }
-}
-
-
-@RequiresApi(Build.VERSION_CODES.O)
-fun localizePublishTime(publishedAt: String): String {
-    // 解析文章发布时间
-    val utcTime = OffsetDateTime.parse(publishedAt)
-
-    // 将时间转换为本地时区
-    val localTime = utcTime.atZoneSameInstant(ZoneId.systemDefault())
-
-    // 定义你想要的日期格式，这里以 "yyyy-MM-dd HH:mm" 为例
-    val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-
-    // 返回格式化后的本地化时间字符串
-    return localTime.format(formatter)
 }

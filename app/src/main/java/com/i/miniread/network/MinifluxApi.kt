@@ -3,6 +3,8 @@ package com.i.miniread.network
 import android.util.Log
 import com.google.gson.annotations.SerializedName
 import com.i.miniread.BuildConfig
+import com.i.miniread.util.ServerUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Response
@@ -40,7 +42,7 @@ interface MinifluxApi {
     suspend fun deleteFeed(
         @Header("X-Auth-Token") authToken: String,
         @Path("feedId") feedId: Int
-    ): Void
+    ): Response<Void?>
 
     @GET("v1/feeds/{feedId}/entries")
     suspend fun getFeedEntries(
@@ -79,7 +81,7 @@ interface MinifluxApi {
         @Path("categoryID") category: Int
     ): Response<Void?>
 
-    @PUT("/v1/feeds/{feedId}/mark-all-as-read")
+    @PUT("v1/feeds/{feedId}/mark-all-as-read")
     suspend fun markFeedAsRead(
         @Header("X-Auth-Token") authToken: String,
         @Path("feedId") feedId: Int
@@ -102,7 +104,7 @@ interface MinifluxApi {
         @Query("published_after") published_after: Long? = System.currentTimeMillis() / 1000 - 86400,
     ): EntriesResponse
 
-    @PUT("/v1/entries/{entryId}/bookmark")
+    @PUT("v1/entries/{entryId}/bookmark")
     suspend fun toggleEntryBookMark(
         @Header("X-Auth-Token") authToken: String,
         @Path("entryId") entryId: Int
@@ -180,7 +182,7 @@ object RetrofitInstance {
         .addInterceptor(loggingInterceptor)
         .build()
 
-    // 调用点均在主线程（onCreate 的 lifecycleScope、登录回调、组合体），@Volatile 仅作可见性保险
+    // 调用点：启动时 MainContent 的单一 LaunchedEffect 与登录回调协程，@Volatile 仅作可见性保险
     @Volatile
     private var retrofit: Retrofit? = null
 
@@ -191,21 +193,28 @@ object RetrofitInstance {
     private var cachedApi: MinifluxApi? = null
 
     /**
-     * 幂等初始化：baseUrl 与上次相同且已构建过则直接返回。
-     * ⚠️ 该函数会被 MainActivity 的组合体每帧调用，不能无条件重建 Retrofit / GsonConverterFactory
-     * （曾导致每次旋转/重组都重建一次并刷日志）。
+     * 幂等初始化：先经 [ServerUrl.normalize] 规范化（补尾斜杠 / 保留子路径 / 拒绝 userinfo、
+     * query、fragment），规范化结果与上次相同且已构建过则直接返回，不重建 Retrofit / GsonConverterFactory。
+     *
+     * @throws IllegalArgumentException 地址无效（不是 http/https、host 非法、带 userinfo/query/fragment 等）
      */
     fun initialize(baseUrl: String) {
-        if (retrofit != null && initializedBaseUrl == baseUrl) return
-        Log.d(TAG, "Initializing Retrofit with base URL: $baseUrl")
+        val normalized = ServerUrl.normalize(baseUrl)
+            ?: throw IllegalArgumentException(
+                "Invalid base URL: expected an http(s) URL with a valid host and no userinfo, query or fragment"
+            )
+        if (retrofit != null && initializedBaseUrl == normalized) return
+        // 只记录 host：不记录完整 URL（可能含 userinfo / query / 子路径）
+        val host = normalized.toHttpUrlOrNull()?.host
+        Log.d(TAG, "Initializing Retrofit (host=$host)")
         val created = Retrofit.Builder()
-            .baseUrl(baseUrl)
+            .baseUrl(normalized)
             .client(httpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
         retrofit = created
         cachedApi = created.create(MinifluxApi::class.java)
-        initializedBaseUrl = baseUrl
+        initializedBaseUrl = normalized
     }
 
     val api: MinifluxApi

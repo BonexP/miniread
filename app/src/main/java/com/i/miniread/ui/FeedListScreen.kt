@@ -55,7 +55,8 @@ fun FeedListScreen(
     onFeedSelected: (Int) -> Unit,
 ) {
     val feeds by viewModel.feeds.observeAsState(emptyList())
-    val feedUnreadCounts by viewModel.feedUnreadCounts.observeAsState(emptyMap())
+    // 可空：null 表示未读计数尚未加载或加载失败（失败时 ViewModel 保留上次值/不发布）
+    val feedUnreadCounts by viewModel.feedUnreadCounts.observeAsState()
     var isEditMode by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -68,24 +69,23 @@ fun FeedListScreen(
     // 使用 remember 保存可变的排序列表（所有订阅源，用于编辑模式）
     val sortedFeeds = remember { mutableStateListOf<Feed>() }
 
-    // 当 feeds 或 feedUnreadCounts 变化时，加载自定义排序
-    LaunchedEffect(feeds, feedUnreadCounts) {
+    // 仅当 feeds 变化时加载自定义排序；计数刷新不能重置正在编辑的未保存排序
+    LaunchedEffect(feeds) {
+        sortedFeeds.clear()
         if (feeds.isNotEmpty()) {
-            val customSorted = viewModel.loadCustomFeedOrder(feeds.filter { !it.disabled })
-            sortedFeeds.clear()
-            sortedFeeds.addAll(customSorted)
+            sortedFeeds.addAll(viewModel.loadCustomFeedOrder(feeds.filter { !it.disabled }))
         }
     }
 
-    // 根据模式过滤订阅源：编辑模式显示全部，正常模式只显示有未读的
+    // 根据模式过滤订阅源：编辑模式或计数为 null（未加载/失败）显示全部，正常模式只显示有未读的
     val displayedFeeds = remember(sortedFeeds.toList(), feedUnreadCounts, isEditMode) {
-        if (isEditMode) {
-            // 编辑模式：显示所有订阅源
+        val counts = feedUnreadCounts
+        if (isEditMode || counts == null) {
             sortedFeeds.toList()
         } else {
             // 正常模式：只显示有未读条目的订阅源
             sortedFeeds.filter { feed ->
-                val unreadCount = feedUnreadCounts[feed.id] ?: 0
+                val unreadCount = counts[feed.id] ?: 0
                 unreadCount > 0
             }
         }
@@ -128,7 +128,7 @@ fun FeedListScreen(
                     ) { index, feed ->
                         FeedItem(
                             feed = feed,
-                            unreadCount = feedUnreadCounts[feed.id] ?: 0,
+                            unreadCount = feedUnreadCounts.orEmpty()[feed.id] ?: 0,
                             isEditMode = isEditMode,
                             onMoveUp = if (index > 0) {
                                 {
@@ -164,7 +164,7 @@ fun FeedListScreen(
                     ) { feed ->
                         FeedItem(
                             feed = feed,
-                            unreadCount = feedUnreadCounts[feed.id] ?: 0,
+                            unreadCount = feedUnreadCounts.orEmpty()[feed.id] ?: 0,
                             isEditMode = isEditMode,
                             onClick = {
                                 Log.d("FeedListScreen", "Feed Using: $feed")

@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.BottomAppBarDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -74,6 +75,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.navigation.NavController
@@ -83,6 +86,7 @@ import com.i.miniread.R
 import com.i.miniread.util.ArticleHtml
 import com.i.miniread.util.DomainHelper
 import com.i.miniread.util.InterceptionConfig
+import com.i.miniread.util.InterceptMime
 import com.i.miniread.util.InterceptionRuntime
 import com.i.miniread.util.DataStoreManager
 import com.i.miniread.util.ReaderThemeResolver
@@ -91,16 +95,17 @@ import com.i.miniread.util.ReadingPositionPolicy
 import com.i.miniread.util.ReadingPositionResolver
 import com.i.miniread.util.ScrollSnapshot
 import com.i.miniread.viewmodel.MinifluxViewModel
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONObject
+import java.io.FilterInputStream
+import java.io.InputStream
 import java.util.concurrent.TimeUnit
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -114,6 +119,7 @@ fun ArticleDetailScreen(
 ) {
     Log.d("ArticleDetailScreen", "ArticleDetailScreen: now get entryId is $entryId")
     val selectedEntry by viewModel.selectedEntry.observeAsState()
+    val articleError by viewModel.articleError.observeAsState(false)
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val markedReadMsg = stringResource(R.string.article_snackbar_marked_read)
@@ -154,11 +160,27 @@ fun ArticleDetailScreen(
             // ⚠️ 覆盖浮层只能作为 WebView 之后的尾兄弟节点增删 —— 若把 WebView 包进
             //    if/else 分支或放到浮层之前，展开/收起会重建 WebView、重载页面、丢阅读位置（§8 坑 12/13）。
             if (selectedEntry == null || selectedEntry?.id != entryId) {
-                Text(
-                    text = stringResource(R.string.article_loading),
-                    modifier = Modifier.align(Alignment.Center),
-                    style = MaterialTheme.typography.titleLarge
-                )
+                if (articleError) {
+                    Column(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = stringResource(R.string.article_load_failed),
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(onClick = { viewModel.loadEntryById(entryId) }) {
+                            Text(text = stringResource(R.string.article_action_retry))
+                        }
+                    }
+                } else {
+                    Text(
+                        text = stringResource(R.string.article_loading),
+                        modifier = Modifier.align(Alignment.Center),
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                }
             } else {
                 selectedEntry?.let { entry ->
                     // Gson 可能把声明为非空的 feed 落成 null（见 GsonParsingTest），故用安全调用兜底。
@@ -190,6 +212,7 @@ fun ArticleDetailScreen(
                     ArticleWebView(
                         content = webViewHtml,
                         feedId = entry.feed_id,
+                        typography = typography,
                         onScrollToBottom = {
                             Log.d("ArticleDetailScreen", "Article scrolled to end!")
                             viewModel.markEntryAsRead(entryId)
@@ -317,6 +340,7 @@ fun ArticleActionsBar(
     val markedUnreadMsg = stringResource(R.string.article_snackbar_marked_unread)
     val firstEntryMsg = stringResource(R.string.article_snackbar_first_entry)
     val lastEntryMsg = stringResource(R.string.article_snackbar_last_entry)
+    val openFailedMsg = stringResource(R.string.article_snackbar_open_failed)
     val bookmarkedMsg = stringResource(R.string.article_snackbar_bookmarked)
     val unbookmarkedMsg = stringResource(R.string.article_snackbar_unbookmarked)
     val selectedEntry by viewModel.selectedEntry.observeAsState()
@@ -360,12 +384,15 @@ fun ArticleActionsBar(
     }
     val onShare: () -> Unit = {
         Log.d("ArticleDetailScreen", "Share Entry")
-        selectedEntry?.let {
+        selectedEntry?.let { entry ->
+            val url = entry.url?.trim().orEmpty()
+            if (url.isEmpty()) return@let
+            val title = entry.title.orEmpty()
             val shareIntent = Intent.createChooser(
                 Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, it.title)
-                    putExtra(Intent.EXTRA_TEXT, "${it.title}\n${it.url}")
+                    putExtra(Intent.EXTRA_SUBJECT, title)
+                    putExtra(Intent.EXTRA_TEXT, "$title\n$url")
                 },
                 null
             )
@@ -374,15 +401,25 @@ fun ArticleActionsBar(
     }
     val onOpenExternal: () -> Unit = {
         Log.d("ArticleDetailScreen", "Open Entry External")
-        selectedEntry?.let {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.url)))
+        selectedEntry?.let { entry ->
+            val url = entry.url?.trim().orEmpty()
+            val uri = Uri.parse(url)
+            val scheme = uri.scheme?.lowercase()
+            if (url.isNotEmpty() && (scheme == "http" || scheme == "https")) {
+                val opened = runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                }.isSuccess
+                if (!opened) {
+                    coroutineScope.launch { snackbarHostState.showSnackbar(openFailedMsg) }
+                }
+            }
         }
     }
-    // 上一篇 / 下一篇：用查询参数格式导航，popUpTo 自身保证栈不增长
+    // 上一篇 / 下一篇：用查询参数格式导航；目标路由带不同参数，popUpTo 永远匹配不到已删除，
+    // 只保留 launchSingleTop（同一路由栈顶复用，不重复入栈）。
     val onPrevious: () -> Unit = {
         viewModel.navigateToPreviousEntry(entryId)?.let { prevId ->
             navController.navigate("articleDetail?entryId=$prevId") {
-                popUpTo("articleDetail?entryId=$prevId") { inclusive = true }
                 launchSingleTop = true
             }
         } ?: run {
@@ -392,7 +429,6 @@ fun ArticleActionsBar(
     val onNext: () -> Unit = {
         viewModel.navigateToNextEntry(entryId)?.let { nextId ->
             navController.navigate("articleDetail?entryId=$nextId") {
-                popUpTo("articleDetail?entryId=$nextId") { inclusive = true }
                 launchSingleTop = true
             }
         } ?: run {
@@ -469,6 +505,9 @@ fun ArticleActionsBar(
                 Switch(
                     checked = entry.starred,
                     onCheckedChange = { onToggleStar(entry.id, it) },
+                    modifier = Modifier.semantics {
+                        contentDescription = if (entry.starred) removeBookmarkDesc else addBookmarkDesc
+                    },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = MaterialTheme.colorScheme.primary,
                         uncheckedThumbColor = MaterialTheme.colorScheme.onSurface
@@ -522,6 +561,7 @@ private val interceptionHttpClient: OkHttpClient by lazy {
 fun ArticleWebView(
     content: String?,
     feedId: Int?,
+    typography: ReaderTypography,
     onScrollToBottom: () -> Unit,
     onRequestSavedPosition: () -> ScrollSnapshot? = { null },
     onPositionChanged: (ScrollSnapshot) -> Unit = {}
@@ -530,13 +570,11 @@ fun ArticleWebView(
     // 读内存快照判定：不再在组合期 runBlocking 读盘；隐藏设置页改完配置后重新进入文章页即生效
     val interceptionSettings by InterceptionRuntime.settings.collectAsState()
     val currentBaseUrl by InterceptionRuntime.baseUrl.collectAsState()
-    // 阅读页排版配置（issue #19）：跟随 DataStore 写入即时重组；缺省即 DEFAULT（观感不变）。
-    val typography by DataStoreManager.getReaderTypographyFlow()
-        .collectAsState(initial = ReaderTypography.DEFAULT)
-    val shouldInterceptRequests = remember(interceptionSettings, currentBaseUrl, feedId) {
-        DomainHelper.isTargetDomain(interceptionSettings, currentBaseUrl) &&
-            feedId != null && feedId in interceptionSettings.feedIds
-    }
+    // WebViewClient 只在 remember{} 里创建一次，闭包不能直接捕获上面的 State 值（会定格在首次组合）。
+    // 用 rememberUpdatedState 让 shouldInterceptRequest 每次回调都读到最新的配置 / baseUrl / feedId。
+    val latestInterceptionSettings by rememberUpdatedState(interceptionSettings)
+    val latestBaseUrl by rememberUpdatedState(currentBaseUrl)
+    val latestFeedId by rememberUpdatedState(feedId)
     val coroutineScope = rememberCoroutineScope()
     val hasMarkedAsRead = remember { mutableStateOf(false) }
     var scrollDebounceJob by remember { mutableStateOf<Job?>(null) }
@@ -609,6 +647,8 @@ fun ArticleWebView(
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
+                allowFileAccess = false
+                allowContentAccess = false
                 cacheMode = WebSettings.LOAD_NO_CACHE
                 useWideViewPort = true
                 loadWithOverviewMode = true
@@ -645,22 +685,31 @@ fun ArticleWebView(
                     view: WebView?,
                     request: WebResourceRequest?
                 ): Boolean {
-                    val url = request?.url.toString()
-                    // 检查是否是外部链接，如果是则使用外部浏览器打开
-                    if (url.startsWith("http") || url.startsWith("https")) {
-                        val intent = Intent(Intent.ACTION_VIEW, request?.url)
-                        context.startActivity(intent)
-                        return true // 返回 true 表示我们处理了该链接
+                    val uri = request?.url ?: return true
+                    val scheme = uri.scheme?.lowercase()
+                    // 只有 http/https 交给外部浏览器；其余（file: / content: / javascript: 等）
+                    // 与空 scheme 一律返回 true 阻止 WebView 内部加载。
+                    if (scheme == "http" || scheme == "https") {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        }.onFailure {
+                            Log.w("ArticleWebView", "Failed to open external link: $uri", it)
+                        }
                     }
-                    return false
+                    return true
                 }
 
                 override fun shouldInterceptRequest(
                     view: WebView?,
                     request: WebResourceRequest?
                 ): WebResourceResponse? {
-                    return if (shouldInterceptRequests && request != null) {
-                        interceptWebRequest(request, interceptionSettings.refererRules)
+                    val settings = latestInterceptionSettings
+                    val baseUrl = latestBaseUrl
+                    val currentFeedId = latestFeedId
+                    val shouldIntercept = DomainHelper.isTargetDomain(settings, baseUrl) &&
+                        currentFeedId != null && currentFeedId in settings.feedIds
+                    return if (shouldIntercept && request != null) {
+                        interceptWebRequest(request, settings.refererRules)
                     } else {
                         // 不要静默走默认加载：拦截明明配置了却不生效时，这里却没有任何日志，
                         // 排查时只能去翻配置猜测。只在**主文档**打一行，避免子资源刷屏。
@@ -668,12 +717,12 @@ fun ArticleWebView(
                             Log.d(
                                 INTERCEPT_TAG,
                                 "拦截未启用，本次请求走默认加载 | " +
-                                    "enabled=${interceptionSettings.enabled} | " +
-                                    "active=${interceptionSettings.isActive} | " +
-                                    "domains=${interceptionSettings.targetDomains} | " +
-                                    "feedId=$feedId | " +
-                                    "whitelist=${interceptionSettings.feedIds} | " +
-                                    "baseUrl=${currentBaseUrl.ifEmpty { "-" }}"
+                                    "enabled=${settings.enabled} | " +
+                                    "active=${settings.isActive} | " +
+                                    "domains=${settings.targetDomains} | " +
+                                    "feedId=$currentFeedId | " +
+                                    "whitelist=${settings.feedIds} | " +
+                                    "baseUrl=${baseUrl.ifEmpty { "-" }}"
                             )
                         }
                         super.shouldInterceptRequest(view, request)
@@ -690,22 +739,16 @@ fun ArticleWebView(
                         // WebView 可能已被 onRelease 销毁（快速离开页面）→ 回调里先防御
                         if (released) return@postDelayed
                         view.evaluateJavascript(
-                            "(function() { return document.body.scrollHeight; })();"
+                            "(function() { return document.body.scrollHeight <= window.innerHeight; })();"
                         ) { result ->
-                            val contentHeight = result?.toFloatOrNull()
-                            if (contentHeight != null) {
-                                val webViewHeight = view.height.toFloat()
-
-                                if (contentHeight <= webViewHeight) {
-                                    if (!hasMarkedAsRead.value) {
-                                        Log.d(
-                                            "ArticleWebView",
-                                            "Content does not fill the screen, marking as read."
-                                        )
-                                        updatedOnScrollToBottom()
-                                        hasMarkedAsRead.value = true
-                                    }
-                                }
+                            // 同一 JS/CSS 坐标系（CSS px）比较，不拿 CSS px 去比 view.height（物理 px）。
+                            if (result == "true" && !hasMarkedAsRead.value) {
+                                Log.d(
+                                    "ArticleWebView",
+                                    "Content does not fill the screen, marking as read."
+                                )
+                                updatedOnScrollToBottom()
+                                hasMarkedAsRead.value = true
                             }
                             // 页面稳定后回写一次真实位置（force：不会用 0 覆盖已保存位置）
                             recordScrollPosition(view, force = true)
@@ -748,9 +791,7 @@ fun ArticleWebView(
     // 异步加载HTML内容
     LaunchedEffect(content) {
         content?.let {
-            loadHtmlContentAsync(context, it) { loadedHtml ->
-                htmlContent = loadedHtml
-            }
+            htmlContent = loadHtmlContentAsync(context, it)
         }
     }
 
@@ -971,43 +1012,24 @@ private fun measureScrollSnapshot(webView: WebView): ScrollSnapshot = ScrollSnap
 private const val INTERCEPT_TAG = "InterceptWeb"
 
 /**
- * 决定回给 WebView 的 MIME。
- *
- * 顺序：服务端 `Content-Type` → 按 URL 扩展名猜 → `application/octet-stream`。
- * ⚠️ 兜底**不能**是 `text/html`：图片 / 字体拿到 text/html 会被当文本渲染而显示不出。
+ * 成功拦截的响应流：WebView 关闭 InputStream 时先关底层流，再归还 OkHttp 连接。
+ * 不依赖 WebView 隐式关闭 response（漏关会占住连接池）。
  */
-private fun resolveInterceptMimeType(contentType: MediaType?, url: String): String {
-    if (contentType != null) {
-        val fromHeader = "${contentType.type}/${contentType.subtype}"
-        if (fromHeader.length > 1) return fromHeader
+private class ResponseClosingInputStream(
+    input: InputStream,
+    private val response: Response
+) : FilterInputStream(input) {
+    private var closed = false
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        try {
+            super.close()
+        } finally {
+            response.close()
+        }
     }
-    val fileName = url.substringBefore('?').substringAfterLast('/')
-    val guessed = runCatching {
-        java.net.URLConnection.guessContentTypeFromName(fileName)
-    }.getOrNull()
-    if (!guessed.isNullOrBlank()) return guessed
-    return "application/octet-stream"
-}
-
-/**
- * 决定回给 WebView 的字符集；**二进制资源必须返回 null**。
- *
- * `WebResourceResponse(mimeType, encoding, data)` 里 encoding 非 null 时 WebView 按文本
- * 解码 —— 给 PNG / 字体传 `utf-8` 会破坏字节（issue #41 的第三个症状）。
- */
-private fun resolveInterceptEncoding(contentType: MediaType?, mimeType: String): String? {
-    if (!isTextualMime(mimeType)) return null
-    return contentType?.charset()?.name() ?: "utf-8"
-}
-
-private fun isTextualMime(mimeType: String): Boolean {
-    val m = mimeType.lowercase()
-    return m.startsWith("text/") ||
-        m == "application/json" || m.endsWith("+json") ||
-        m == "application/xml" || m.endsWith("+xml") ||
-        m == "application/javascript" || m == "application/x-javascript" ||
-        m == "application/ecmascript" ||
-        m == "image/svg+xml"
 }
 
 /**
@@ -1067,8 +1089,8 @@ fun interceptWebRequest(
         }
 
         val contentType = body.contentType()
-        val mimeType = resolveInterceptMimeType(contentType, url)
-        val encoding = resolveInterceptEncoding(contentType, mimeType)
+        val mimeType = InterceptMime.resolveInterceptMimeType(contentType, url)
+        val encoding = InterceptMime.resolveInterceptEncoding(contentType, mimeType)
 
         // 诊断日志：用户会复制这几行回来定位「图片不显示 / 乱码」（issue #41）
         Log.d(
@@ -1080,7 +1102,16 @@ fun interceptWebRequest(
                 "${request.method} $url"
         )
 
-        WebResourceResponse(mimeType, encoding, body.byteStream())
+        try {
+            WebResourceResponse(
+                mimeType,
+                encoding,
+                ResponseClosingInputStream(body.byteStream(), response)
+            )
+        } catch (e: Exception) {
+            response.close()
+            throw e
+        }
     } catch (e: Exception) {
         Log.e(INTERCEPT_TAG, "拦截失败，回退默认加载 | ${request.method} $url", e)
         null
@@ -1141,8 +1172,8 @@ private fun applyTypoCss(webView: WebView, css: String) {
     webView.evaluateJavascript(script, null)
 }
 
-// 异步加载并缓存文件内容的函数
-fun loadHtmlContentAsync(context: Context, content: String, onHtmlReady: (String) -> Unit) {
+// 挂起加载并缓存文件内容：IO 读取/组装完成后直接返回 HTML（由调用方 LaunchedEffect 结构化执行）
+suspend fun loadHtmlContentAsync(context: Context, content: String): String {
     // ⚠️ 主题判定必须走 ReaderThemeResolver：E-Ink 恒浅色（与 Compose 侧一致），
     //    standard 跟随系统。此前这里直接读系统 uiMode，导致 E-Ink 版正文跟着系统变深。
     //    运行期就地刷新的那一处（ArticleWebView 的 LaunchedEffect）必须用同一判据。
@@ -1152,7 +1183,7 @@ fun loadHtmlContentAsync(context: Context, content: String, onHtmlReady: (String
                 Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     )
 
-    CoroutineScope(Dispatchers.IO).launch {
+    return withContext(Dispatchers.IO) {
         if (cachedNormalizeCss == null) {
             cachedNormalizeCss = readAssetFile(context, "normalize.css")
         }
@@ -1189,11 +1220,6 @@ fun loadHtmlContentAsync(context: Context, content: String, onHtmlReady: (String
             Log.e("ArticleWebView", "Failed to load HTML template or CSS")
             "<html><body><h1>Error</h1><p>Failed to load content template</p></body></html>"
         }
-//        Log.d("loadHtmlContentAsync", "loadHtmlContentAsync: htmlContent $htmlContent")
-
-        // 在主线程更新UI
-        withContext(Dispatchers.Main) {
-            onHtmlReady(htmlContent)
-        }
+        htmlContent
     }
 }

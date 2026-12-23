@@ -50,7 +50,7 @@
 | 提示条 | 不要直接 `SnackbarHost(hostState)`（M3 默认反色 `InverseSurface`）；统一走 `ui/MinireadSnackbarHost.kt`；E-Ink 自绘 `Surface(RectangleShape, White, 0.dp, 0.dp, BorderStroke(2.dp, Black))` |
 | 星标 | `Icons.Outlined.Star` 是实心；用 `Icons.Outlined.StarBorder`（来自 `material-icons-extended`，**版本由 Compose BOM 托管，不要写 version**）；**不要**自造 drawable |
 | 存储 / 架构 | `DataStoreManager` 是唯一门面、**公开签名不可改**（例外：2026-12-01 issue #37 经用户授权删除了两个零消费方 Flow）；token 走 `SecureTokenStore`；无 DI、无 Repository；flavor 差异用编译期同名文件替换 + `BuildConfig.IS_EINK` |
-| 测试 | 纯逻辑抽 `util/` 并配纯 JVM 单测（禁 `android.*` / Robolectric）；两 workflow 都跑 `testStandardDebugUnitTest` + `testEinkDebugUnitTest`（当前 **253 例**）；纯 JVM 测试全在 `app/src/test/`。**另有 UI 冒烟测试**在 `app/src/androidTest/`（`ListItemSmokeTest`，5 例：三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在），跑法是 `connectedStandardDebugAndroidTest`——**它需要 `~/.android/debug.keystore`，沙箱下必须放开文件访问**。⚠️ UI 测试里**不要写死中英文案**（仪器测试跟随设备语言，本机模拟器是英文），一律用 `context.getString(R.string.xxx)`；**不要用 `assertIsDisplayed()`** 断言面板内容（面板超一屏 + 会强制绘制，在模拟器上易触发 `ReferenceQueueDaemon ... HardwareRenderer` 超时） |
+| 测试 | 纯逻辑抽 `util/` 并配纯 JVM 单测（禁 `android.*` / Robolectric）；两 workflow 都跑 `testStandardDebugUnitTest` + `testEinkDebugUnitTest`（当前 **284 例**）；纯 JVM 测试全在 `app/src/test/`。**另有 UI 冒烟测试**在 `app/src/androidTest/`（`ListItemSmokeTest`，5 例：三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在），跑法是 `connectedStandardDebugAndroidTest`——**它需要 `~/.android/debug.keystore`，沙箱下必须放开文件访问**。⚠️ UI 测试里**不要写死中英文案**（仪器测试跟随设备语言，本机模拟器是英文），一律用 `context.getString(R.string.xxx)`；**不要用 `assertIsDisplayed()`** 断言面板内容（面板超一屏 + 会强制绘制，在模拟器上易触发 `ReferenceQueueDaemon ... HardwareRenderer` 超时） |
 | 发布 / VCS | 🚫 **推送远程 / 打 tag / 建 Release 每次需用户明确授权**；tag 归 git（附注）；提交走 jj；**凡执行 git 写操作先 `git switch main`**；必须保留仓库级 `working-copy.eol-conversion = "input-output"` |
 
 ---
@@ -127,10 +127,10 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 
 | source set | 内容 |
 | --- | --- |
-| `main` | 共享代码与资源；39 个 `.kt`（含 `util/ReaderTypography.kt`、`ui/ReaderTypographyPanel.kt`）+ `res/` + `assets/` |
+| `main` | 共享代码与资源；41 个 `.kt`（含 `util/ReaderTypography.kt`、`ui/ReaderTypographyPanel.kt`、`util/ServerUrl.kt`、`util/InterceptMime.kt`）+ `res/` + `assets/` |
 | `standard` | `res/values*/`（flavor 专属资源；`java/` 下的 `eink/EInkConfig.kt`、`EInkUtils.kt` 已于 2026-12-01 删除，见 §7） |
 | `eink` | `res/values*/`（flavor 专属资源；`java/` 下的同名 `EInkConfig.kt`、`EInkUtils.kt` 已于 2026-12-01 删除，见 §7） |
-| `test` | 纯 JVM 单测（17 个文件 / **253 个用例**）；禁用 `android.*` / Robolectric |
+| `test` | 纯 JVM 单测（19 个文件 / **284 个用例**）；禁用 `android.*` / Robolectric |
 | `androidTest` | **UI 冒烟测试**（`ui/ListItemSmokeTest.kt`，5 例）：三个列表项渲染/点击 + 排版面板六段存在 + `+/−` 字形存在。跑 `connectedStandardDebugAndroidTest` |
 
 ### `app/src/main/java/com/i/miniread/` 包职责
@@ -141,7 +141,7 @@ MiniRead 是一个基于 **Jetpack Compose + Material 3 (MD3)** 的 **Miniflux**
 | `ui/` | 9 个 Screen（含 `HiddenSettingsScreen`、`SettingsHelpScreen`）+ 辅助文件（`FeedWhitelistPicker`、`SettingsHelpContent`、`MinireadSnackbarHost`）+ `ui/adaptive/`（平板适配）+ `ui/theme/`（配色 / 主题 / 字体） |
 | `viewmodel/` | `MinifluxViewModel.kt`（唯一 ViewModel） |
 | `network/` | `MinifluxApi.kt`（Retrofit 接口 + 数据类 + `RetrofitInstance`） |
-| `util/` | 纯逻辑与存储门面：`DataStoreManager`、`SecureTokenStore`、`InterceptionConfig` / `InterceptionSettings` / `InterceptionRuntime`、`DomainHelper`、`FeedSorter`、`TimeWindow`、`ReadingPosition`、`ReaderTheme`（E-Ink 主题判据）、`ArticleHtml`（正文 HTML 组装）、`FeedSelection`、`InterceptionDiagnostics`、`InterceptionClipboardFormat`、`InterceptionExamples`、`ReaderTypography`（阅读排版纯逻辑 + Codec） |
+| `util/` | 纯逻辑与存储门面：`DataStoreManager`、`SecureTokenStore`、`InterceptionConfig` / `InterceptionSettings` / `InterceptionRuntime`、`DomainHelper`、`FeedSorter`、`TimeWindow`、`ReadingPosition`、`ReaderTheme`（E-Ink 主题判据）、`ArticleHtml`（正文 HTML 组装）、`InterceptMime`（拦截响应 MIME / charset 判定）、`ServerUrl`（服务端地址规范化）、`FeedSelection`、`InterceptionDiagnostics`、`InterceptionClipboardFormat`、`InterceptionExamples`、`ReaderTypography`（阅读排版纯逻辑 + Codec） |
 | `eink/` | ~~flavor 专属 `EInkConfig.kt` / `EInkUtils.kt`~~ ✅ 已于 2026-12-01 删除（全仓零 import、全部符号零引用，见 §7）；flavor 差异只剩 `BuildConfig.IS_EINK` + `res/values*/` |
 
 ### 「去哪找什么」索引

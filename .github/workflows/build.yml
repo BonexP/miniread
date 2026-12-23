@@ -11,10 +11,18 @@ on:
       - develop
   workflow_dispatch:  # 允许手动触发
 
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build Debug APKs
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Checkout code
@@ -25,6 +33,9 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Set up Android SDK
         # 必须用 v4：v2 内部会执行 `sdkmanager tools`，而 Google 已移除 tools 包
@@ -95,6 +106,7 @@ jobs:
   ui-smoke:
     name: Connected UI smoke test (manual only)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     if: github.event_name == 'workflow_dispatch'
 
     steps:
@@ -106,6 +118,9 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Set up Android SDK
         # v4 avoids the removed `sdkmanager tools` package (see build job comment).
@@ -134,4 +149,3 @@ jobs:
                 -dname "CN=Android Debug,O=Android,C=US"
             fi
             ./gradlew connectedStandardDebugAndroidTest
-

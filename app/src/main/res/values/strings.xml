@@ -70,12 +70,15 @@
 
     <!-- Article detail screen -->
     <string name="article_loading">Loading…</string>
+    <string name="article_load_failed">Failed to load article</string>
+    <string name="article_action_retry">Retry</string>
     <string name="article_snackbar_marked_read">Marked as read</string>
     <string name="article_snackbar_marked_unread">Marked as unread</string>
     <string name="article_snackbar_bookmarked">Bookmarked</string>
     <string name="article_snackbar_unbookmarked">Removed from bookmarks</string>
     <string name="article_snackbar_first_entry">This is already the first entry</string>
     <string name="article_snackbar_last_entry">This is already the last entry</string>
+    <string name="article_snackbar_open_failed">No app available to open this link</string>
     <string name="article_action_mark_read">Mark as Read</string>
     <string name="article_action_mark_unread">Mark as unread</string>
     <string name="article_action_share">Share</string>

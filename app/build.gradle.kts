@@ -140,7 +140,3 @@ dependencies {
 
 
 }
-repositories {
-    google()
-    mavenCentral()
-}

@@ -6,12 +6,19 @@ on:
       - 'v*'  # 例如 v1.0.0 才会触发构建和发布
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     name: Build Release APK
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout code
@@ -23,6 +30,9 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Set up Android SDK
         # 必须用 v4：v2 内部会执行 `sdkmanager tools`，而 Google 已移除 tools 包
         # （报 "Failed to find package 'tools'" 并导致构建失败）。v4 不再请求该包。
@@ -30,8 +40,8 @@ jobs:
 
       - name: Decode keystore
         run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > my-release-key.jks
-          echo "KEYSTORE_FILE=$PWD/my-release-key.jks" >> $GITHUB_ENV
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/my-release-key.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/my-release-key.jks" >> $GITHUB_ENV
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
 

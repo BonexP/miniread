@@ -43,44 +43,33 @@ fun CategoryListScreen(
     // 在CategoryListScreen顶部添加
     LaunchedEffect(Unit) {
         viewModel.fetchCategoriesUnreadCount()
-        viewModel.fetchCategories() // 确保已存在
-        viewModel.fetchFeedsUnreadCount()
     }
 
     Log.d("CategoryListScreen", "CategoryListScreen: Enter CategoryListScreen")
     val categories by viewModel.categories.observeAsState(emptyList())
-    val error by viewModel.error.observeAsState()
     val unreadCounts by viewModel.categoryUnreadCounts.observeAsState(emptyMap())
-    if (error != null) {
+    LazyColumn(modifier = Modifier.padding(16.dp)) {
+        items(categories) { category ->
+            CategoryItem(
+                category = category,
+                unreadCount = unreadCounts[category.id]?:0,
+                onClick = {
+                    viewModel.fetchEntries(categoryId = category.id, status = "unread")
+                    onCategorySelected(category.id) // Navigate to EntryListScreen
+                },
+                onMarkAsRead = { viewModel.markCategoryAsRead(category.id) },
+                onShowSubscriptions = { onShowSubscriptions(category.id) }
+            )
+        }
+    }
+    if (categories.isEmpty()) {
         Text(
-            text = error ?: stringResource(R.string.category_list_error_unknown),
-            color = MaterialTheme.colorScheme.error,
+            text = stringResource(R.string.category_list_empty),
+            style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(16.dp)
         )
     } else {
-        LazyColumn(modifier = Modifier.padding(16.dp)) {
-            items(categories) { category ->
-                CategoryItem(
-                    category = category,
-                    unreadCount = unreadCounts[category.id]?:0,
-                    onClick = {
-                        viewModel.fetchEntries(categoryId = category.id, status = "unread")
-                        onCategorySelected(category.id) // Navigate to EntryListScreen
-                    },
-                    onMarkAsRead = { viewModel.markCategoryAsRead(category.id) },
-                    onShowSubscriptions = { onShowSubscriptions(category.id) }
-                )
-            }
-        }
-        if (categories.isEmpty()) {
-            Text(
-                text = stringResource(R.string.category_list_empty),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(16.dp)
-            )
-        } else {
-            Log.d("CategoryListScreen", "there are some categories")
-        }
+        Log.d("CategoryListScreen", "there are some categories")
     }
 }
 @Composable

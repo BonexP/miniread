@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,10 +16,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.i.miniread.R
-import com.i.miniread.network.RetrofitInstance
+import com.i.miniread.util.ServerUrl
 import com.i.miniread.viewmodel.MinifluxViewModel
+
 @Composable
 fun LoginScreen(viewModel: MinifluxViewModel, onLoginSuccess: (String, String) -> Unit) {
     var baseUrl by remember { mutableStateOf("") }
@@ -38,19 +42,28 @@ fun LoginScreen(viewModel: MinifluxViewModel, onLoginSuccess: (String, String) -
             value = baseUrl,
             onValueChange = {
                 baseUrl = it
+                errorMessage = ""
             },
-            label = { Text(stringResource(R.string.login_base_url)) }
+            label = { Text(stringResource(R.string.login_base_url)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
         )
         TextField(
             value = authToken,
             onValueChange = {
                 authToken = it
+                errorMessage = ""
             },
-            label = { Text(stringResource(R.string.login_api_token)) }
+            label = { Text(stringResource(R.string.login_api_token)) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
         )
         Button(onClick = {
-            if (baseUrl.isNotEmpty() && authToken.isNotEmpty()) {
-                onLoginSuccess(baseUrl, authToken)
+            val normalizedUrl = ServerUrl.normalize(baseUrl)
+            val token = authToken.trim()
+            if (normalizedUrl != null && token.isNotEmpty()) {
+                onLoginSuccess(normalizedUrl, token)
             } else {
                 errorMessage = invalidInputMsg
             }

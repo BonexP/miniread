@@ -16,7 +16,7 @@ import com.i.miniread.viewmodel.MinifluxViewModel
 @Composable
 fun SubFeedScreen(viewModel: MinifluxViewModel, categoryId: Int, onFeedSelected: (Int) -> Unit) {
     val feeds by viewModel.selectedEntryFeeds.observeAsState(emptyList())
-    val feedUnreadCounts by viewModel.feedUnreadCounts.observeAsState(emptyMap())
+    val feedUnreadCounts by viewModel.feedUnreadCounts.observeAsState()
 
     // 获取分类下的订阅源和未读计数
     LaunchedEffect(categoryId) {
@@ -34,7 +34,7 @@ fun SubFeedScreen(viewModel: MinifluxViewModel, categoryId: Int, onFeedSelected:
         items(feedsWithOutDisabled) { feed ->
             FeedItem(
                 feed,
-                unreadCount = feedUnreadCounts[feed.id] ?: 0,
+                unreadCount = feedUnreadCounts.orEmpty()[feed.id] ?: 0,
                 onClick = { onFeedSelected(feed.id) },
                 onMarkAsRead={
                     viewModel.markFeedAsRead(feed.id)
