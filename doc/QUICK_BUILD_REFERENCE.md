@@ -1,174 +1,61 @@
-# MiniRead 构建命令速查表
+# MiniRead 构建命令速查
 
-## 🚀 快速命令
+> **L1 命令矩阵**：只列命令、变体与产物路径。完整构建/签名/CI/排障见 [BUILD_GUIDE.md](BUILD_GUIDE.md)，双 flavor 机制见 [BUILD_FLAVORS_GUIDE.md](BUILD_FLAVORS_GUIDE.md)，发版见 [../.agents/skills/miniread-release/SKILL.md](../.agents/skills/miniread-release/SKILL.md)。Windows 用 `gradlew.bat`，下列为 Unix / Git Bash 写法。
 
-### Android Studio
-```
-1. 左侧 Build Variants 面板 → 选择变体 → Run
-2. 右侧 Gradle 面板 → Tasks → build → assemble
-3. 底部 Terminal → ./gradlew assemble
-```
-
-### 命令行 - 基础
+## 构建
 
 ```bash
-# 构建所有变体（最常用）
-./gradlew assemble
-
-# 清理后重新构建
-./gradlew clean assemble
-
-# 查看所有可用任务
-./gradlew tasks
-```
-
-### 命令行 - Debug 构建
-
-```bash
-# 所有 Debug 变体
-./gradlew assembleDebug
-
-# Standard Debug
+./gradlew assemble                    # 四个变体全部构建
+./gradlew assembleDebug               # 所有 Debug
+./gradlew assembleRelease             # 所有 Release（本地无 keystore 时回退 debug 签名）
 ./gradlew assembleStandardDebug
-
-# E-Ink Debug
 ./gradlew assembleEinkDebug
-```
-
-### 命令行 - Release 构建
-
-```bash
-# 所有 Release 变体
-./gradlew assembleRelease
-
-# Standard Release
 ./gradlew assembleStandardRelease
-
-# E-Ink Release
 ./gradlew assembleEinkRelease
+./gradlew clean assemble              # 清理后全量构建（测体积前必须 clean）
+./gradlew tasks                       # 查看可用任务
 ```
 
-### 安装到设备
+## 安装与卸载
 
 ```bash
-# 安装 Standard Debug
 ./gradlew installStandardDebug
-
-# 安装 E-Ink Debug
 ./gradlew installEinkDebug
-
-# 同时安装两个版本
 ./gradlew installStandardDebug installEinkDebug
-
-# 卸载
 ./gradlew uninstallStandardDebug uninstallEinkDebug
 ```
 
-### 并行构建（更快）
+## 测试与检查
 
 ```bash
-# 使用多核心并行构建
-./gradlew assemble --parallel --max-workers=4
-
-# 启用构建缓存
-./gradlew assemble --build-cache
-
-# 完整优化
-./gradlew clean assemble --parallel --build-cache
+./gradlew testStandardDebugUnitTest   # 纯 JVM 单测（当前例数见 AGENTS.md §0.2／§3）
+./gradlew testEinkDebugUnitTest       # 纯 JVM 单测（当前例数见 AGENTS.md §0.2／§3）
+./gradlew lintStandardDebug
+./gradlew lintEinkDebug
+./gradlew connectedStandardDebugAndroidTest  # UI 冒烟（例数见 AGENTS.md §0.2／§3），需设备/AVD 与 ~/.android/debug.keystore
 ```
 
-## 📦 GitHub Actions
+## 变体与产物
 
-### 自动触发
+| Build Variant | applicationId | APK 路径 |
+| --- | --- | --- |
+| `standardDebug` | `com.i.miniread` | `app/build/outputs/apk/standard/debug/app-standard-debug.apk` |
+| `standardRelease` | `com.i.miniread` | `app/build/outputs/apk/standard/release/app-standard-release.apk` |
+| `einkDebug` | `com.i.miniread.eink` | `app/build/outputs/apk/eink/debug/app-eink-debug.apk` |
+| `einkRelease` | `com.i.miniread.eink` | `app/build/outputs/apk/eink/release/app-eink-release.apk` |
 
-```bash
-# Push 到 main/develop → 自动构建 Debug APK
-git push origin main
+CI 发布包重命名模板：`MiniRead-standard-<tag>.apk` / `MiniRead-eink-<tag>.apk`。
 
-# 创建 tag → 自动构建 Release APK（把 vX.Y.Z 换成实际版本号；推送需授权，见 AGENTS.md §9）
-git tag -a vX.Y.Z -m "MiniRead X.Y.Z — <本版要点>"
-git push origin vX.Y.Z
-```
+## CI 触发速查
 
-### 手动触发
+| 触发 | 工作流 | 结果 |
+| --- | --- | --- |
+| push / PR 到 `main`、`develop`；手动 dispatch | `build.yml` | 双 flavor 单测 + lint + 两个 Debug artifact；PR 另跑两个 Release 验证 R8 |
+| 手动 dispatch | `build.yml` 的 `ui-smoke` | API 34 AVD 跑 `connectedStandardDebugAndroidTest` |
+| push `v*` tag | `release.yml` | 解码 keystore → 双 flavor 单测 → 双 Release → zipalign/apksigner/SHA-256 校验 → GitHub Release 两 APK |
 
-1. GitHub → Actions → Build Debug APKs
-2. Run workflow → 选择分支 → Run
+🚫 `git push origin main`、打 tag、推 tag 等公开操作每次需用户明确授权；发布命令序列见发布 skill。
 
-### 下载 APK
+## Android Studio
 
-- **Debug**: Actions → 选择运行 → Artifacts
-- **Release**: Releases 页面
-
-## 📂 输出位置
-
-```
-app/build/outputs/apk/
-├── standard/
-│   ├── debug/
-│   │   └── app-standard-debug.apk
-│   └── release/
-│       └── app-standard-release.apk
-└── eink/
-    ├── debug/
-    │   └── app-eink-debug.apk
-    └── release/
-        └── app-eink-release.apk
-```
-
-## 🔍 查找 APK
-
-```bash
-# 列出所有生成的 APK
-find app/build/outputs/apk -name "*.apk"
-
-# 只显示 Debug APK
-find app/build/outputs/apk -name "*debug.apk"
-
-# 只显示 Release APK
-find app/build/outputs/apk -name "*release.apk"
-```
-
-## 🏗️ Build Variants
-
-| Build Variant | 说明 | 应用 ID | 用途 |
-|--------------|------|---------|------|
-| standardDebug | 标准版调试 | com.i.miniread | 日常开发 |
-| standardRelease | 标准版发布 | com.i.miniread | 正式发布 |
-| einkDebug | E-Ink 调试 | com.i.miniread.eink | E-Ink 开发 |
-| einkRelease | E-Ink 发布 | com.i.miniread.eink | E-Ink 发布 |
-
-## 🔧 故障排除
-
-### 权限问题
-```bash
-chmod +x gradlew
-```
-
-### 清理构建
-```bash
-./gradlew clean
-rm -rf .gradle build app/build
-```
-
-### 刷新依赖
-```bash
-./gradlew --refresh-dependencies
-```
-
-### Android Studio 问题
-```
-File → Invalidate Caches → Invalidate and Restart
-```
-
-## 📖 完整文档
-
-详细说明请参考：
-- [BUILD_GUIDE.md](./BUILD_GUIDE.md) - 完整构建指南
-- [BUILD_FLAVORS_GUIDE.md](./BUILD_FLAVORS_GUIDE.md) - Flavor 实现指南
-- [MIGRATION_GUIDE.md](./MIGRATION_GUIDE.md) - 代码迁移指南
-
----
-
-**提示**: 使用 `./gradlew tasks --all` 查看所有可用的 Gradle 任务
-
+`View → Tool Windows → Build Variants` 选择变体 → Run；Gradle 面板可双击上述 `assemble*` / `test*` 任务。

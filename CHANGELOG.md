@@ -5,9 +5,15 @@ All notable changes to MiniRead will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+> **阅读说明**：本文件按时间顺序保留每次发布的原始记录，历史条目的版本、测试计数与设计口径不按现状回写；当前事实真源见 [app/build.gradle.kts](app/build.gradle.kts) 与 [AGENTS.md](AGENTS.md)，当前版本发布说明见 [RELEASE_NOTES.md](RELEASE_NOTES.md)，发布流程见 [.agents/skills/miniread-release/SKILL.md](.agents/skills/miniread-release/SKILL.md)。历史条目中的「E-Ink 禁用动画」指关键阅读/排版/设置控件刻意避免动画，并非全局禁用所有过渡（详见 [AGENTS.md](AGENTS.md) 与 [doc/BUILD_FLAVORS_GUIDE.md](doc/BUILD_FLAVORS_GUIDE.md)）。
+
 ## [Unreleased]
 
 ## [1.4.1] - 2026-12-23
+
+### Changed
+- 清理根目录与 app 模块中被 `PREFER_SETTINGS` 忽略的 `repositories` 声明；CI 增加 Gradle 缓存、并发组、超时和最小权限，release keystore 解码改到 `$RUNNER_TEMP`。
+- 同步文档口径：测试 19 个文件 / **284 个用例**、main Kotlin 文件 41 个，并在 `AGENTS.md` / `KNOWN_PITFALLS.md` 记录模板 CSP 约束。
 
 ### Fixed
 - **API 25 兼容**：列表页发布时间改用 `ArticleHtml.formatPublishedAt`（`SimpleDateFormat`），删除 `java.time` 与 `@RequiresApi(O)`，修复 Android 7.1 打开今日/条目列表崩溃。
@@ -16,10 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **列表状态**：`MinifluxViewModel` 用请求令牌丢弃过期响应并成为 `currentEntryList` 唯一维护者，修复 Today 上一篇/下一篇失效与跨屏列表乱序；分类请求合并为一次并同时刷新分类列表与计数；Feed 未读计数请求失败保留旧值、未加载时显示全部订阅源；Feed 编辑排序不被计数刷新重置；标记订阅源/分类已读成功后刷新对应计数。
 - **网络接口**：去掉 `markFeedAsRead` / `toggleEntryBookMark` 的前导斜杠（修复带子路径的 Miniflux 实例）；`deleteFeed` 返回 `Response<Void?>` 以安全处理 204 空响应；Retrofit 初始化统一经 `ServerUrl.normalize` 且日志不再输出完整 URL。
 - **WebView 与拦截加固**：`template.html` 增加 CSP `script-src 'none'`，WebView 关闭 file/content 访问，拦截配置改用 `rememberUpdatedState` 避免陈旧闭包；成功拦截响应关闭时归还 OkHttp 连接；MIME/charset 判定抽为 `InterceptMime`。
-
-### Changed
-- 清理根目录与 app 模块中被 `PREFER_SETTINGS` 忽略的 `repositories` 声明；CI 增加 Gradle 缓存、并发组、超时和最小权限，release keystore 解码改到 `$RUNNER_TEMP`。
-- 同步文档口径：测试 19 个文件 / **284 个用例**、main Kotlin 文件 41 个，并在 `AGENTS.md` / `KNOWN_PITFALLS.md` 记录模板 CSP 约束。
 
 ### Tests
 - 纯 JVM 单测 253 → **284 例**（新增 `ServerUrlTest` 22 例、`InterceptMimeTest` 9 例）；双 flavor 单测与 Debug 构建通过。
@@ -135,7 +137,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **UI 冒烟测试（第一张安全网）**：`app/src/androidTest/java/com/i/miniread/ui/ListItemSmokeTest.kt`，5 例——三个列表项（`CategoryItem` / `FeedItem` / `EntryItem`）渲染与点击回调 + 排版面板六段可访问名存在 + **`+/−` 字形存在（防 v4 回归）**。此前全仓 241 例单测**全是纯逻辑**（`util/` + `network/` 零 UI 覆盖），任何视觉改动都是盲改；本次 `connectedStandardDebugAndroidTest` 在 Medium_Tablet 上 **5/5 通过**。
-  - 测试设计要点（跑通过程中踩到并已写进 AGENTS §0.2 / 坑 6）：① 仪器测试跟随**设备语言**，断言文案必须 `context.getString(R.string.xxx)`，写死中文会失败；② 面板超一屏且 `assertIsDisplayed()` 会强制真实绘制，在模拟器上易触发 `ReferenceQueueDaemon ... HardwareRenderer` 超时，改用纯语义查询 `assertExists()`；③ `Switch` 等 `MergeDescendants` 节点在合并树里会重复，须查 `useUnmergedTree = true`。
+   - 测试设计要点（跑通过程中踩到并已写进 AGENTS §0.2 / 坑 6）：① 仪器测试跟随**设备语言**，断言文案必须 `context.getString(R.string.xxx)`，写死中文会失败；② 面板超一屏且 `assertIsDisplayed()` 会强制真实绘制，在模拟器上易触发 `ReferenceQueueDaemon ... HardwareRenderer` 超时，改用纯语义查询 `assertExists()`；③ `Switch` 等 `MergeDescendants` 节点在合并树里会重复，须查 `useUnmergedTree = true`。
+   - 勘误（2026-12-23）：5 例中实际只有 `categoryItem_rendersTitle_andClickFires` 断言点击回调，`feedItem_rendersTitle` / `entryItem_rendersTitle` 仅断言标题渲染；此处保留历史原文，仅补充说明。
 - **`ui/MiniCard.kt`：列表卡片双形态唯一实现**（standard / E-Ink 差异集中到一处）。此前 `CategoryItem` / `FeedItem` / `EntryItem` 各自手写同样的 `if (IS_EINK) CardDefaults.cardColors(White) + border(2.dp, Black)` 模式；收敛后三个屏只管内容，**`BuildConfig.IS_EINK` 分支全仓 56 → 47 处**。附带 `miniCardTitleColor()` / `miniCardSecondaryColor()` 收掉三处重复的标题/次要文字配色分支。
   - `EntryItem` 的**滑动露出背景层保留独立实现**：它不是列表卡片（padding 16dp vs 卡片 vertical 8dp、语义是"操作提示"而非"内容容器"），复用会改变滑动几何。
 

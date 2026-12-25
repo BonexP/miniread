@@ -1,6 +1,6 @@
 # 详细迁移说明文档
 
-> **L3 历史存档**（写于 2025-10 flavor 合并期，2026-11-13 标注）。本文是当时的完整迁移记录，**不保证与当前代码一致**；含已过期的 flavor 级 `versionNameSuffix`（如 L132/L141）与旧版本号，**勿照抄**。现行规则见 [AGENTS.md](../AGENTS.md) §6，构建指南见 [BUILD_FLAVORS_GUIDE.md](./BUILD_FLAVORS_GUIDE.md)。
+> **L3 历史存档 · 只读 · 可能过期**（2025-10 flavor 合并期记录，2026-12-23 复核标注）。本文仅保留当时的配置示范与过程事实，**不保证与当前代码／配置一致，不得据此判断现状或照抄配置**；历史正文与旧配置事实不改写。现行权威见 [AGENTS.md](../AGENTS.md) §0.2、[BUILD_FLAVORS_GUIDE.md](./BUILD_FLAVORS_GUIDE.md)；文档地图见 [doc/README.md](./README.md)。 含已过期的 flavor 级 `versionNameSuffix`（如 L132/L141）与旧版本号，勿照抄。
 
 ## 文档说明
 

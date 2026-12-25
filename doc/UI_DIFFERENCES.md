@@ -1,984 +1,126 @@
-# UI/界面布局/配色详细对比文档
-
-> **L2 参考**（2026-11-13 标注）。本文描述两个变体的界面差异；E-Ink 的**现行硬约束**以 [AGENTS.md](../AGENTS.md) §0.2 / §8 为准（48dp 底栏、黑白自绘提示条、StarBorder 等），完整论证见 [KNOWN_PITFALLS.md](./KNOWN_PITFALLS.md)。
-
-## 文档说明
-
-本文档专注于 MiniRead 项目中标准版（Main）与电子墨水屏版（E-Ink）在用户界面、布局和配色方面的详细对比。
-
-**创建日期**: 2025-10-26  
-**分析范围**: UI 组件、布局、颜色、字体、间距、交互
-
----
-
-## 配色方案对比
-
-### 标准版配色 (Standard)
-
-#### 主色调
-```kotlin
-// 基于 Material Design 3
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,           // #6750A4 (紫色)
-    secondary = PurpleGrey40,     // #625B71 (紫灰)
-    tertiary = Pink40,            // #7D5260 (粉色)
-)
-
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,           // #D0BCFF (浅紫)
-    secondary = PurpleGrey80,     // #CCC2DC (浅紫灰)
-    tertiary = Pink80,            // #EFB8C8 (浅粉)
-)
-```
-
-#### 特性
-- ✅ 支持**动态颜色** (Material You)
-- ✅ 支持**深色/浅色模式**自动切换
-- ✅ 丰富的颜色层次
-- ✅ 符合现代 Android 设计规范
-
-#### 视觉效果
-```
-背景: 白色或深灰色（根据主题）
-文字: 深灰色或浅灰色（根据主题）
-强调: 彩色（紫色系）
-链接: 蓝色 (#1a73e8)
-```
-
-### 电子墨水屏版配色 (E-Ink)
-
-#### 主色调
-```kotlin
-// 高对比度黑白配色
-private val EInkLightColorScheme = lightColorScheme(
-    primary = Color.Black,        // #000000 (纯黑)
-    secondary = Color.DarkGray,   // #444444 (深灰)
-    tertiary = Color.Gray,        // #888888 (灰色)
-    background = Color.White,     // #FFFFFF (纯白)
-    surface = Color.White,        // #FFFFFF (纯白)
-    onPrimary = Color.White,      // #FFFFFF (纯白)
-    onSecondary = Color.White,    // #FFFFFF (纯白)
-    onTertiary = Color.White,     // #FFFFFF (纯白)
-    onBackground = Color.Black,   // #000000 (纯黑)
-    onSurface = Color.Black,      // #000000 (纯黑)
-    primaryContainer = Color.White,
-    secondaryContainer = Color.White,
-    tertiaryContainer = Color.White,
-)
-```
-
-#### 特性
-- ❌ **不支持**动态颜色
-- ❌ **不支持**深色模式
-- ✅ 纯黑白配色，**最大化对比度**
-- ✅ 避免灰度层次，**减少刷新残影**
-
-#### 视觉效果
-```
-背景: 纯白色 (#FFFFFF)
-文字: 纯黑色 (#000000)
-强调: 黑色（无彩色）
-链接: 黑色（可通过下划线区分）
-分隔线: 浅灰色
-```
-
-### 配色对比表
-
-| 元素 | 标准版 (Light) | 标准版 (Dark) | E-Ink 版 |
-|-----|--------------|--------------|---------|
-| **背景色** | #FFFBFE (浅灰白) | #1C1B1F (深灰黑) | #FFFFFF (纯白) |
-| **表面色** | #FFFBFE (浅灰白) | #1C1B1F (深灰黑) | #FFFFFF (纯白) |
-| **主要文字** | #1C1B1F (深灰黑) | #E6E1E5 (浅灰) | #000000 (纯黑) |
-| **次要文字** | #49454F (中灰) | #CAC4D0 (中灰) | #444444 (深灰) |
-| **主色调** | #6750A4 (紫色) | #D0BCFF (浅紫) | #000000 (黑色) |
-| **强调色** | #7D5260 (粉色) | #EFB8C8 (浅粉) | #888888 (灰色) |
-| **链接色** | #1a73e8 (蓝色) | #8AB4F8 (浅蓝) | #000000 (黑色) |
-| **分隔线** | #E7E0EC (浅灰) | #49454F (深灰) | #CCCCCC (浅灰) |
-
----
-
-## 布局尺寸对比
-
-### 导航栏尺寸
-
-#### 顶部应用栏 (Top App Bar)
-
-**标准版**:
-```kotlin
-CenterAlignedTopAppBar(
-    title = { 
-        Text(
-            text = stringResource(id = R.string.app_name),
-            // 默认使用 titleLarge: 22sp
-        )
-    },
-    actions = {
-        IconButton(onClick = { /* ... */ }) {
-            Icon(
-                imageVector = Icons.Default.Refresh,
-                // 默认图标大小: 24dp
-            )
-        }
-    }
-    // 默认高度: 64dp
-)
-```
-
-**E-Ink 版**:
-```kotlin
-CenterAlignedTopAppBar(
-    title = { 
-        Text(
-            text = stringResource(id = R.string.app_name),
-            style = MaterialTheme.typography.titleMedium  // 16sp
-        )
-    },
-    actions = {
-        IconButton(onClick = { /* ... */ }) {
-            Icon(
-                imageVector = Icons.Default.Refresh,
-                modifier = Modifier.size(18.dp)  // 缩小到 18dp
-            )
-        }
-    },
-    modifier = Modifier.height(40.dp)  // 缩小到 40dp
-)
-```
-
-**对比**:
-| 元素 | 标准版 | E-Ink 版 | 减少 |
-|-----|-------|---------|------|
-| 标题字体 | 22sp | 16sp | -27% |
-| 图标大小 | 24dp | 18dp | -25% |
-| 栏高度 | 64dp | 40dp | -37.5% |
-
-#### 底部导航栏 (Bottom Navigation Bar)
-
-**标准版**:
-```kotlin
-NavigationBar {
-    NavigationBarItem(
-        label = { 
-            Text(screen.label)  // 显示文本标签
-            // 默认字体: 12sp
-        },
-        icon = { 
-            Icon(
-                imageVector = Icons.Default.Menu,
-                // 默认大小: 24dp
-            )
-        }
-    )
-}
-// 默认高度: 80dp
-```
-
-**E-Ink 版**:
-```kotlin
-NavigationBar(
-    modifier = Modifier.height(48.dp),  // 缩小高度
-    containerColor = Color.White,        // 强制白色背景
-) {
-    NavigationBarItem(
-        // ❌ 移除了文本标签
-        icon = { 
-            Icon(
-                imageVector = Icons.Default.Menu,
-                modifier = Modifier.size(20.dp),  // 缩小图标
-                tint = if (selected) Color.White else Color.Black
-            )
-        }
-    )
-}
-```
-
-**对比**:
-| 元素 | 标准版 | E-Ink 版 | 变化 |
-|-----|-------|---------|------|
-| 栏高度 | 80dp | 48dp | -40% |
-| 图标大小 | 24dp | 20dp | -17% |
-| 文本标签 | 显示 (12sp) | ❌ 隐藏 | 完全移除 |
-| 背景色 | 主题色 | 纯白 | 固定色 |
-| 选中指示 | 填充色 | 图标反色 | 简化 |
-
-### 列表布局
-
-#### 订阅源列表 (Feed List)
-
-**标准版**:
-```kotlin
-LazyColumn(
-    modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(16.dp)  // 标准内边距
-) {
-    items(feeds) { feed ->
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp)  // 垂直间距
-        ) {
-            Row(
-                modifier = Modifier
-                    .padding(16.dp),  // 内部填充
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = feed.title,
-                    style = MaterialTheme.typography.titleMedium,  // 16sp
-                    maxLines = 1
-                )
-                Text(
-                    text = "${feed.unreadCount}",
-                    style = MaterialTheme.typography.bodyMedium,  // 14sp
-                    color = MaterialTheme.colorScheme.primary  // 彩色
-                )
-            }
-        }
-    }
-}
-```
-
-**E-Ink 版**:
-```kotlin
-LazyColumn(
-    modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(12.dp)  // 减小内边距
-) {
-    items(feeds) { feed ->
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp),  // 减小垂直间距
-            colors = CardDefaults.cardColors(
-                containerColor = Color.White  // 强制白色
-            )
-        ) {
-            Row(
-                modifier = Modifier
-                    .padding(12.dp),  // 减小内部填充
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = feed.title,
-                    style = MaterialTheme.typography.bodyMedium,  // 14sp
-                    maxLines = 1,
-                    color = Color.Black  // 纯黑文字
-                )
-                Text(
-                    text = "${feed.unreadCount}",
-                    style = MaterialTheme.typography.bodySmall,  // 12sp
-                    color = Color.Black  // 黑色而非彩色
-                )
-            }
-        }
-    }
-}
-```
-
-**对比**:
-| 元素 | 标准版 | E-Ink 版 | 变化 |
-|-----|-------|---------|------|
-| 列表外边距 | 16dp | 12dp | -25% |
-| 列表项垂直间距 | 8dp | 4dp | -50% |
-| 列表项内边距 | 16dp | 12dp | -25% |
-| 标题字体 | 16sp | 14sp | -12.5% |
-| 计数字体 | 14sp | 12sp | -14.3% |
-| 计数颜色 | 彩色 | 黑色 | 去除色彩 |
-
-#### 文章列表 (Entry List)
-
-**标准版**:
-```kotlin
-LazyColumn {
-    items(entries) { entry ->
-        ListItem(
-            headlineContent = {
-                Text(
-                    text = entry.title,
-                    style = MaterialTheme.typography.titleMedium,  // 16sp
-                    maxLines = 2
-                )
-            },
-            supportingContent = {
-                Text(
-                    text = "${entry.feed?.title} • ${formatDate(entry.publishedAt)}",
-                    style = MaterialTheme.typography.bodySmall,  // 12sp
-                    color = MaterialTheme.colorScheme.onSurfaceVariant  // 彩色
-                )
-            },
-            leadingContent = {
-                Icon(
-                    imageVector = if (entry.status == "read") 
-                        Icons.Default.CheckCircle 
-                        else Icons.Default.Circle,
-                    contentDescription = null,
-                    tint = if (entry.status == "read") 
-                        MaterialTheme.colorScheme.primary  // 彩色
-                        else MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.size(20.dp)
-                )
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { /* ... */ }
-        )
-        HorizontalDivider()  // Material 3 分隔线
-    }
-}
-```
-
-**E-Ink 版**:
-```kotlin
-LazyColumn {
-    items(entries) { entry ->
-        ListItem(
-            headlineContent = {
-                Text(
-                    text = entry.title,
-                    style = MaterialTheme.typography.bodyMedium,  // 14sp
-                    maxLines = 2,
-                    color = Color.Black
-                )
-            },
-            supportingContent = {
-                Text(
-                    text = "${entry.feed?.title} • ${formatDate(entry.publishedAt)}",
-                    style = MaterialTheme.typography.bodySmall,  // 12sp
-                    color = Color.DarkGray  // 深灰而非彩色
-                )
-            },
-            leadingContent = {
-                Icon(
-                    imageVector = if (entry.status == "read") 
-                        Icons.Default.CheckCircle 
-                        else Icons.Default.Circle,
-                    contentDescription = null,
-                    tint = Color.Black,  // 统一黑色
-                    modifier = Modifier.size(16.dp)  // 缩小图标
-                )
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { /* ... */ }
-        )
-        Divider(color = Color.LightGray, thickness = 1.dp)  // 简化分隔线
-    }
-}
-```
-
-**对比**:
-| 元素 | 标准版 | E-Ink 版 | 变化 |
-|-----|-------|---------|------|
-| 标题字体 | 16sp | 14sp | -12.5% |
-| 副标题字体 | 12sp | 12sp | 相同 |
-| 标题颜色 | 主题色 | 纯黑 | 去色彩 |
-| 副标题颜色 | 主题变体 | 深灰 | 去色彩 |
-| 图标大小 | 20dp | 16dp | -20% |
-| 图标颜色 | 状态色 | 纯黑 | 去色彩 |
-| 分隔线样式 | Material 3 | 简单线条 | 简化 |
-
-### 文章详情页布局
-
-#### 底部操作栏 (Bottom Action Bar)
-
-**标准版**:
-```kotlin
-BottomAppBar {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-        // 多个操作按钮
-        IconButton(onClick = { /* ... */ }) {
-            Icon(
-                imageVector = Icons.Default.CheckCircle,
-                contentDescription = "标记为已读",
-                // 默认大小: 24dp
-                tint = MaterialTheme.colorScheme.primary  // 彩色
-            )
-        }
-        // ... 其他按钮
-    }
-}
-// 默认高度: 80dp
-```
-
-**E-Ink 版**:
-```kotlin
-BottomAppBar(
-    containerColor = Color.White  // 强制白色背景
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-        IconButton(onClick = { /* ... */ }) {
-            Icon(
-                imageVector = Icons.Default.CheckCircle,
-                contentDescription = null,  // E-Ink 不需要详细描述
-                modifier = Modifier.size(22.dp),  // 略微缩小
-                tint = Color.Black  // 纯黑色
-            )
-        }
-        // ... 其他按钮
-    }
-}
-// 高度显式 48dp（不用 Material3 默认 80dp）
-// 硬约束见 AGENTS.md §8 坑 8：E-Ink 下必须 Modifier.height(48.dp)
-// + tonalElevation = 0.dp + contentPadding，否则回落默认 80dp + 灰底（回归点 3707759）
-```
-
-**对比**:
-| 元素 | 标准版 | E-Ink 版 | 变化 |
-|-----|-------|---------|------|
-| 背景色 | 主题色 | 纯白 | 固定 |
-| 图标大小 | 24dp | 22dp | -8% |
-| 图标颜色 | 彩色 | 黑色 | 去色彩 |
-| 栏高度 | 80dp | 48dp | 80dp → 48dp（-40%） |
-
-#### WebView 内容区域
-
-**标准版**:
-```kotlin
-WebView(context).apply {
-    settings.apply {
-        textZoom = 125  // 125% 缩放
-        isVerticalScrollBarEnabled = true  // 显示滚动条
-    }
-    setBackgroundColor(0x00000000)  // 透明背景
-}
-```
-
-**E-Ink 版**:
-```kotlin
-WebView(context).apply {
-    settings.apply {
-        textZoom = 125  // 保持 125% 缩放
-        isVerticalScrollBarEnabled = false  // ❌ 隐藏滚动条
-        isFocusable = true
-        isFocusableInTouchMode = true
-    }
-    setBackgroundColor(0x00000000)  // 透明背景
-    
-    // 强制请求焦点
-    requestFocus()
-}
-```
-
-**对比**:
-| 元素 | 标准版 | E-Ink 版 | 原因 |
-|-----|-------|---------|------|
-| 文字缩放 | 125% | 125% | 保持可读性 |
-| 滚动条 | 显示 | 隐藏 | 避免刷新残影 |
-| 焦点管理 | 自动 | 强制 | 支持音量键 |
-| 背景色 | 透明 | 透明 | 相同 |
-
----
-
-## 字体排版对比
-
-### 应用内字体
-
-#### 标准版字体设置
-
-```kotlin
-val Typography = Typography(
-    displayLarge = TextStyle(
-        fontSize = 57.sp,
-        lineHeight = 64.sp,
-        letterSpacing = -0.25.sp
-    ),
-    displayMedium = TextStyle(
-        fontSize = 45.sp,
-        lineHeight = 52.sp,
-        letterSpacing = 0.sp
-    ),
-    titleLarge = TextStyle(
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
-    ),
-    titleMedium = TextStyle(
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.15.sp
-    ),
-    bodyLarge = TextStyle(
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    ),
-    bodyMedium = TextStyle(
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.25.sp
-    ),
-    bodySmall = TextStyle(
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.4.sp
-    ),
-    labelLarge = TextStyle(
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp
-    )
-)
-```
-
-#### E-Ink 版使用的字体
-
-E-Ink 版本使用**相同的字体定义**，但在具体使用时倾向于：
-- 使用较小的字体级别（如 titleMedium 代替 titleLarge）
-- 减少字体大小以节省空间
-- 但保持足够的可读性
-
-### 文章内容字体 (CSS)
-
-#### 标准版 CSS 字体
-
-```css
-body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, 
-                 "Helvetica Neue", Arial, sans-serif;
-    font-size: 2rem;        /* 约 32px */
-    line-height: 1.6;       /* 行高 1.6 倍 */
-    color: #0e0e0e;         /* 接近黑色 */
-}
-
-h1 { font-size: 2.5rem; }   /* 约 40px */
-h2 { font-size: 2.2rem; }   /* 约 35.2px */
-h3 { font-size: 2rem; }     /* 约 32px */
-
-p {
-    margin-bottom: 1rem;
-    text-align: justify;    /* 两端对齐 */
-}
-
-code {
-    font-family: "Courier New", Courier, monospace;
-    font-size: 1.8rem;      /* 略小于正文 */
-}
-```
-
-#### E-Ink 版 CSS 字体
-
-```css
-body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, 
-                 "Helvetica Neue", Arial, sans-serif;
-    font-size: 2.2rem;      /* 约 35.2px - 增大 10% */
-    line-height: 1.6;       /* 保持 1.6 倍 */
-    color: #000000;         /* 纯黑色 */
-}
-
-h1 { font-size: 2.7rem; }   /* 约 43.2px */
-h2 { font-size: 2.4rem; }   /* 约 38.4px */
-h3 { font-size: 2.2rem; }   /* 约 35.2px */
-
-p {
-    margin-bottom: 1rem;
-    text-align: justify;    /* 两端对齐 */
-}
-
-code {
-    font-family: "Courier New", Courier, monospace;
-    font-size: 2rem;        /* 增大以保持可读性 */
-}
-```
-
-**对比表**:
-| 元素 | 标准版 | E-Ink 版 | 增幅 |
-|-----|-------|---------|------|
-| 正文 | 2.0rem (32px) | 2.2rem (35.2px) | +10% |
-| H1 | 2.5rem (40px) | 2.7rem (43.2px) | +8% |
-| H2 | 2.2rem (35.2px) | 2.4rem (38.4px) | +9% |
-| H3 | 2.0rem (32px) | 2.2rem (35.2px) | +10% |
-| 代码 | 1.8rem (28.8px) | 2.0rem (32px) | +11% |
-| 文字颜色 | #0e0e0e | #000000 | 更深 |
-
----
-
-## 交互反馈对比
-
-### 点击反馈
-
-#### 标准版
-- ✅ 使用 Material Design 涟漪效果 (Ripple)
-- ✅ 支持触摸反馈动画
-- ✅ 按钮有按下状态的颜色变化
-- ✅ 卡片有悬浮效果
-
-#### E-Ink 版
-- ⚠️ 最小化动画效果
-- ⚠️ 减少颜色变化（避免刷新残影）
-- ✅ 保留基本的按压状态
-- ✅ 使用简单的边框变化代替复杂动画
-
-**建议**: 
-```kotlin
-// E-Ink 版本的点击效果应该简化
-Button(
-    onClick = { /* ... */ },
-    colors = ButtonDefaults.buttonColors(
-        containerColor = Color.White,
-        contentColor = Color.Black
-    ),
-    border = BorderStroke(1.dp, Color.Black),  // 使用边框
-    // 避免使用 elevation（阴影会导致刷新问题）
-) {
-    Text("按钮")
-}
-```
-
-### 导航过渡
-
-#### 标准版
-```kotlin
-NavHost(
-    navController = navController,
-    startDestination = Screen.Feeds.route,
-    enterTransition = { fadeIn() + slideIntoContainer(...) },
-    exitTransition = { fadeOut() + slideOutOfContainer(...) }
-)
-```
-
-#### E-Ink 版建议
-```kotlin
-NavHost(
-    navController = navController,
-    startDestination = Screen.Feeds.route,
-    // E-Ink 版本应该禁用或简化过渡动画
-    enterTransition = { EnterTransition.None },
-    exitTransition = { ExitTransition.None }
-)
-```
-
-### 列表滚动
-
-#### 标准版
-- ✅ 支持快速滚动
-- ✅ 有惯性滚动效果
-- ✅ 支持过度滚动效果 (overscroll)
-
-#### E-Ink 版
-- ⚠️ 建议限制滚动速度
-- ⚠️ 减少惯性滚动距离
-- ❌ 禁用过度滚动效果
-
-**实现示例**:
-```kotlin
-if (BuildConfig.IS_EINK) {
-    // E-Ink 版本的滚动优化
-    LazyColumn(
-        flingBehavior = rememberScrollFlingBehavior(
-            decay = exponentialDecay(
-                frictionMultiplier = 2f  // 增加摩擦力，减慢滚动
-            )
-        )
-    ) {
-        // 列表内容
-    }
-}
-```
-
----
-
-## 间距和密度对比
-
-### 标准版间距系统
-
-```kotlin
-// Material Design 3 标准间距
-val spacing = object {
-    val tiny = 4.dp
-    val small = 8.dp
-    val medium = 16.dp
-    val large = 24.dp
-    val xlarge = 32.dp
-}
-
-// 实际使用
-Column(
-    modifier = Modifier.padding(spacing.medium)  // 16dp
-) {
-    Text("标题")
-    Spacer(modifier = Modifier.height(spacing.small))  // 8dp
-    Text("内容")
-}
-```
-
-### E-Ink 版间距系统
-
-```kotlin
-// E-Ink 优化的间距（更紧凑）
-val einkSpacing = object {
-    val tiny = 2.dp      // 减半
-    val small = 4.dp     // 减半
-    val medium = 12.dp   // 减少 25%
-    val large = 16.dp    // 减少 33%
-    val xlarge = 24.dp   // 减少 25%
-}
-
-// 实际使用
-Column(
-    modifier = Modifier.padding(einkSpacing.medium)  // 12dp
-) {
-    Text("标题")
-    Spacer(modifier = Modifier.height(einkSpacing.small))  // 4dp
-    Text("内容")
-}
-```
-
-### 间距对比表
-
-| 级别 | 标准版 | E-Ink 版 | 减少 | 用途 |
-|-----|-------|---------|------|------|
-| **tiny** | 4dp | 2dp | -50% | 最小间距 |
-| **small** | 8dp | 4dp | -50% | 小间距 |
-| **medium** | 16dp | 12dp | -25% | 标准间距 |
-| **large** | 24dp | 16dp | -33% | 大间距 |
-| **xlarge** | 32dp | 24dp | -25% | 超大间距 |
-
-**原因**: 墨水屏设备通常屏幕较小，且用户期望在有限空间内看到更多内容。
-
----
-
-## 图标和图片处理
-
-### 图标大小
-
-| 位置 | 标准版 | E-Ink 版 | 变化 |
-|-----|-------|---------|------|
-| 顶部栏 | 24dp | 18dp | -25% |
-| 底部导航 | 24dp | 20dp | -17% |
-| 列表项 | 20dp | 16dp | -20% |
-| 操作按钮 | 24dp | 22dp | -8% |
-| FAB | 56dp | 56dp | 保持 |
-
-### 图片加载
-
-#### 标准版
-```kotlin
-AsyncImage(
-    model = imageUrl,
-    contentDescription = null,
-    modifier = Modifier
-        .size(120.dp)
-        .clip(RoundedCornerShape(8.dp)),  // 圆角
-    contentScale = ContentScale.Crop
-)
-```
-
-#### E-Ink 版建议
-```kotlin
-if (BuildConfig.IS_EINK) {
-    // E-Ink 版本可以考虑禁用图片或转换为黑白
-    AsyncImage(
-        model = imageUrl,
-        contentDescription = null,
-        modifier = Modifier
-            .size(100.dp)  // 略微缩小
-            .clip(RectangleShape),  // 使用直角（减少渲染复杂度）
-        contentScale = ContentScale.Crop,
-        colorFilter = ColorFilter.colorMatrix(
-            ColorMatrix().apply { setToSaturation(0f) }  // 转为灰度
-        )
-    )
-} else {
-    // 标准版本正常显示彩色图片
-    AsyncImage(
-        model = imageUrl,
-        contentDescription = null,
-        modifier = Modifier
-            .size(120.dp)
-            .clip(RoundedCornerShape(8.dp)),
-        contentScale = ContentScale.Crop
-    )
-}
-```
-
----
-
-## 特殊 UI 元素对比
-
-### 进度指示器
-
-#### 标准版
-```kotlin
-CircularProgressIndicator(
-    color = MaterialTheme.colorScheme.primary,  // 彩色
-    strokeWidth = 4.dp
-)
-```
-
-#### E-Ink 版
-```kotlin
-CircularProgressIndicator(
-    color = Color.Black,  // 黑色
-    strokeWidth = 2.dp,   // 更细
-    // 考虑使用更简单的指示方式
-)
-
-// 或使用文本指示
-Text(
-    text = "加载中...",
-    color = Color.Black,
-    style = MaterialTheme.typography.bodyMedium
-)
-```
-
-### 对话框
-
-#### 标准版
-```kotlin
-AlertDialog(
-    onDismissRequest = { /* ... */ },
-    title = { Text("标题") },
-    text = { Text("内容") },
-    confirmButton = {
-        TextButton(onClick = { /* ... */ }) {
-            Text("确认", color = MaterialTheme.colorScheme.primary)
-        }
-    },
-    containerColor = MaterialTheme.colorScheme.surface
-)
-```
-
-#### E-Ink 版
-```kotlin
-AlertDialog(
-    onDismissRequest = { /* ... */ },
-    title = { 
-        Text(
-            "标题",
-            color = Color.Black,
-            style = MaterialTheme.typography.titleMedium
-        )
-    },
-    text = { 
-        Text(
-            "内容",
-            color = Color.Black,
-            style = MaterialTheme.typography.bodyMedium
-        )
-    },
-    confirmButton = {
-        TextButton(
-            onClick = { /* ... */ },
-            border = BorderStroke(1.dp, Color.Black)  // 添加边框
-        ) {
-            Text("确认", color = Color.Black)
-        }
-    },
-    containerColor = Color.White,
-    shape = RectangleShape  // 使用直角（减少渲染复杂度）
-)
-```
-
-### Snackbar
-
-#### 标准版
-```kotlin
-Snackbar(
-    action = {
-        TextButton(onClick = { /* ... */ }) {
-            Text("操作", color = MaterialTheme.colorScheme.inversePrimary)
-        }
-    },
-    containerColor = MaterialTheme.colorScheme.inverseSurface,
-    contentColor = MaterialTheme.colorScheme.inverseOnSurface
-) {
-    Text("消息内容")
-}
-```
-
-#### E-Ink 版
-```kotlin
-Snackbar(
-    action = {
-        TextButton(onClick = { /* ... */ }) {
-            Text("操作", color = Color.Black)
-        }
-    },
-    containerColor = Color.White,
-    contentColor = Color.Black,
-    shape = RectangleShape,
-    border = BorderStroke(1.dp, Color.Black)  // 添加边框以突出显示
-) {
-    Text("消息内容")
-}
-```
-
----
-
-## 总结和建议
-
-### 核心设计原则
-
-#### 标准版
-1. ✅ 遵循 Material Design 3 规范
-2. ✅ 支持动态颜色和深色模式
-3. ✅ 提供流畅的动画和过渡
-4. ✅ 使用丰富的色彩和层次
-
-#### E-Ink 版
-1. ✅ **最大化对比度**（纯黑白配色）
-2. ✅ **最小化动画**（避免刷新残影）
-3. ✅ **紧凑布局**（节省屏幕空间）
-4. ✅ **简化视觉**（减少复杂效果）
-5. ⚠️ **谨慎刷新**（减少不必要的 UI 更新）
-
-### UI 实现检查清单
-
-使用以下清单确保 E-Ink 版本的 UI 实现正确：
-
-- [ ] 所有背景色使用纯白色 (#FFFFFF)
-- [ ] 所有文字颜色使用纯黑色 (#000000)
-- [ ] 移除或禁用所有过渡动画
-- [ ] 减小间距和内边距（约减少 25-50%）
-- [ ] 缩小图标大小（约减少 15-25%）
-- [ ] 隐藏滚动条
-- [ ] 移除阴影和海拔效果
-- [ ] 使用直角而非圆角
-- [ ] 图片转换为灰度
-- [ ] 简化点击反馈
-- [ ] 文章字体增大 10%
-- [ ] 导航栏高度减少 30-40%
-
-### 性能优化建议
-
-1. **减少重绘次数**
-   ```kotlin
-   // 使用 derivedStateOf 避免不必要的重组
-   val displayText by remember {
-       derivedStateOf { formatText(rawText) }
-   }
-   ```
-
-2. **批量更新**
-   ```kotlin
-   // 收集多个更新，一次性应用
-   LaunchedEffect(updates) {
-       snapshotFlow { updates }
-           .debounce(300)  // 延迟 300ms
-           .collect { applyUpdates(it) }
-   }
-   ```
-
-3. **懒加载**
-   ```kotlin
-   // 使用 LazyColumn 而非 Column
-   // 只渲染可见项
-   LazyColumn {
-       items(largeList) { item ->
-           ItemView(item)
-       }
-   }
-   ```
-
----
-
-**文档版本**: 1.0  
-**最后更新**: 2025-10-26  
-**维护者**: GitHub Copilot
+# UI 差异说明（standard / eink）
+
+> **L2 参考**（2026-12-23 按 HEAD `b5cff60` / `v1.4.1` 核实）。现行硬约束以 [AGENTS.md](../AGENTS.md) 为准；设计演进与回归证据见 [KNOWN_PITFALLS.md](./KNOWN_PITFALLS.md)，平板相关见 [TABLET_ADAPTATION.md](./TABLET_ADAPTATION.md)。路径相对，代码以文件 + 符号名定位。
+
+## 1. 差异从哪来
+
+`standard` 与 `eink` 的 UI 差异只有两条真实机制：
+
+1. **编译期 `BuildConfig.IS_EINK` 条件参数**（每个 flavor source set 只有 `res/`，**没有任何 flavor Java/Kotlin**；无 DI、无工厂、无同名源码替换）。
+2. **资源**：`app/src/{standard,eink}/res/values*/` 的 `strings.xml` 均无 string key；`standard/res/values/colors.xml` 为空，`eink/res/values/colors.xml` 仅 4 个全仓零引用的 `eink_*` 颜色（未生效）。`app_name` 由 `app/build.gradle.kts` 的 `resValue` 生成（`MiniRead` / `MiniRead E-Ink`），不写进主 `strings.xml`，不随语言切换。
+
+所有用户可见文案与 `contentDescription` 走 `res/values`（英）+ `res/values-zh`（中），Kotlin 不硬编码。
+
+## 2. 配色与主题
+
+| 项 | `standard` | `eink` |
+| --- | --- | --- |
+| 入口 | `ui/theme/Theme.kt` 的 `MinireadTheme` | 同左，强制浅色并忽略 `darkTheme` / `dynamicColor` |
+| 色方案 | Android 12+ 动态色（`dynamicLightColorScheme` / `dynamicDarkColorScheme`），否则 `LightColorScheme` / `DarkColorScheme`（`ui/theme/Color.kt` 的 `Purple40` / `PurpleGrey40` / `Pink40` 及 80 系列） | 固定 `EInkLightColorScheme`：`primary` = `Black`，`secondary` = `DarkGray`，`tertiary` = `Gray`，`background` / `surface` / `primaryContainer` / `secondaryContainer` / `tertiaryContainer` = `White`，`onPrimary` / `onSecondary` / `onTertiary` / `onBackground` / `onSurface` / `on*Container` = `Black`/`White`（其余 M3 token 回落默认浅色） |
+| 深色模式 | 跟随系统 | 不支持；始终浅色 |
+| 正文主题 CSS | `ReaderThemeResolver.isDarkMode(isEink=false, systemNightMode)` 选 `custom.css` / `customdark.css`，运行期随 `uiMode` 切换 | `ReaderThemeResolver.isDarkMode(isEink=true, ...)` 恒 false，正文恒浅色 |
+
+- `ReaderThemeResolver.isDarkMode` 是**唯一判据**，两处调用点必须一致：`loadHtmlContentAsync`（首次注入）与 `ArticleWebView` 的 `LaunchedEffect(pageLoadTick, isDarkTheme)`（就地替换 `miniread-theme-css` 的 `textContent`，不重载 HTML）。
+- `custom.css` 与 `customdark.css` 各保持 **0 处 `prefers-color-scheme`**，避免与 Kotlin 的 `Configuration.uiMode` 形成第二个开关（issue #12/#18）。
+- **不要**把 E-Ink 写成「绝对零灰度」：`EInkLightColorScheme.secondary/tertiary`、`miniCardSecondaryColor()` 的 `DarkGray`、`BottomNavigationBar` 未选中图标的 `DarkGray`、`FeedWhitelistPicker` 未选中 Checkbox 的 `DarkGray` 都是有意保留的次层级表达。
+
+## 3. 导航、顶栏与底栏
+
+| 组件 | `standard` | `eink` |
+| --- | --- | --- |
+| 主顶栏（`MainActivity.MainContent` 的 `CenterAlignedTopAppBar`） | M3 默认高度、`titleLarge`、刷新图标默认 24dp、`Aa` 用 `titleMedium` | `Modifier.height(40.dp)`、`titleMedium`、刷新图标 18dp、`Aa` 用 `titleSmall` |
+| 底部导航（`MainActivity.BottomNavigationBar`） | M3 默认高度（80dp）、`surface`、显示 `label`、默认图标尺寸与 `LocalContentColor` | `Modifier.height(48.dp)`、纯白底、`label = null`、20dp 图标、选中黑/未选中 `DarkGray` |
+| 侧边导航（`AppNavigationRail`） | `surface` 容器、显示 `labelSmall` | 纯白容器、20dp 图标、不显示 `label` |
+
+- 三个主入口（`Screen.Feeds` / `Screen.TodayEntryList` / `Screen.Categories`）的图标和标签共享同一份 `Screen.labelRes`；rail 与底栏的切换见 [TABLET_ADAPTATION.md](./TABLET_ADAPTATION.md)。
+- **48dp 底栏红线**：`ArticleActionsBar` 在 E-Ink 下必须 `Modifier.height(48.dp)` + `tonalElevation = 0.dp` + 横向 `contentPadding = 0.dp` + 纯白底 + 顶部 2dp 黑线（`drawBehind`）；否则回落 M3 默认 80dp + Level2 灰底（历史回归点 `3707759`）。
+
+## 4. 列表卡片、提示条与星标
+
+### 列表卡片（`ui/MiniCard.kt`）
+
+`MiniCard` 是 `FeedItem` / `CategoryItem` / `EntryItem` 双形态的**唯一**实现：
+
+- `standard`：M3 `CardDefaults.cardColors()` 默认 token（`surfaceContainerLow` + 圆角 + 无边框）。
+- `eink`：显式 `containerColor = Color.White`（防 `surfaceTint` 产生灰块）+ `Modifier.border(2.dp, Color.Black, MaterialTheme.shapes.medium)`；形状沿用 `MaterialTheme.shapes.medium`，未改为直角。
+- 主标题 `miniCardTitleColor()`：`standard` 用 `primary`，`eink` 用 `Color.Black`；次要文字 `miniCardSecondaryColor()`：`standard` 用 `onSurface.copy(alpha = 0.7f)`，`eink` 用 `DarkGray`。
+- `EntryItem` 滑动露出的操作提示背景不是 `MiniCard`：E-Ink 下为白底 + 2dp 黑框（`MaterialTheme.shapes.medium`），standard 为 `secondaryContainer`。
+
+### 提示条（`ui/MinireadSnackbarHost.kt`）
+
+全应用统一走 `MinireadSnackbarHost`，**禁止**直接 `SnackbarHost(hostState)`（M3 默认 `InverseSurface` 会在深色主题弹浅色条、在 E-Ink 浅色主题弹深色块）：
+
+- `standard`：M3 `Snackbar`，`surfaceVariant` / `onSurfaceVariant`。
+- `eink`：`EInkSnackbar` 自绘 `Surface(RectangleShape, Color.White, tonalElevation = 0.dp, shadowElevation = 0.dp, border = BorderStroke(2.dp, Color.Black))`，文字 `bodyMedium` 纯黑、可选 `TextButton` action；外层 `fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)`，无圆角/阴影/半透明/灰底。不能用 `Modifier.border` 套 M3 `Snackbar`（内部 12dp padding 会把边框推到容器外，阴影也无公开参数可关）。自绘版不支持 `withDismissAction`；`SnackbarHost` 自身淡入淡出仍保留。
+
+### 星标（`ArticleDetailScreen.ArticleActionsBar`）
+
+- `standard`：6 个操作图标 + 弹性占位 + 收藏 `Switch`（收藏态由 `Switch` 表达）。
+- `eink`：7 键图标化等分（`weight(1f).fillMaxHeight()`，360dp 宽下单键约 51dp，满足 48dp 最小触控；不要改回固定 48dp + `SpaceBetween`，320dp 设备会溢出）：上一篇、下一篇、已读、未读、收藏、分享、外部打开；统一纯黑 tint、横向 `contentPadding = 0.dp`，不用 `Switch`。
+- 收藏状态用 `Icons.Filled.Star`（已收藏）/ `Icons.Outlined.StarBorder`（未收藏，来自 `material-icons-extended`，版本由 Compose BOM 托管、**不写 version**）。**不能用 `Icons.Outlined.Star`**：`material-icons-core` 中它与 `Filled.Star` 是同一 path，画出来仍是实心；也不要自造 drawable/Canvas。
+- 所有动作按钮的 `contentDescription` 走 `stringResource(R.string.article_action_*)`，E-Ink 不例外；边界不置灰（灰在 E-Ink 上是脏块）。
+
+## 5. 阅读页 WebView 与正文
+
+`ArticleWebView` 是同一份实现，E-Ink 条件分支仅限：
+
+| 项 | `standard` | `eink` |
+| --- | --- | --- |
+| 垂直滚动条 | 默认显示 | `isVerticalScrollBarEnabled = false`（减少刷新残影） |
+| 焦点设置 | 默认 | `isFocusable = true`、`isFocusableInTouchMode = true`，初始化 `post { requestFocus() }` + 500ms 延迟再次请求 + `requestFocusFromTouch()` |
+| 音量键翻页 | 不启用 | `MainActivity.onKeyDown` 仅 `IS_EINK` 且 `ACTION_DOWN` + `repeatCount == 0` 时，对 `activeWebView` 执行 `scrollBy(0, -500)` / `(0, 800)` |
+| 主题 CSS | `custom.css` / `customdark.css` 按系统 | 恒 `custom.css` |
+
+- **音量键不依赖 `currentFocus`**：`ArticleWebView` 通过 `DisposableEffect` 调 `MainActivity.setActiveWebView(webView)` 登记、离开时传 `null` 清理。WebView 未登记时音量键保持系统默认行为，无用户开关。
+- 共享部分：`textZoom = 125`（默认档）、`javaScriptEnabled = true`、`allowFileAccess = false`、`allowContentAccess = false`、`cacheMode = LOAD_NO_CACHE`、`useWideViewPort = true`、响应式 viewport / CSP / `tablet_styles.css` 无条件注入、阅读位置与重锚逻辑。正文图片由 WebView + CSS 渲染，没有 Coil/`AsyncImage` 图片管线，没有 CSS `grayscale()`。
+
+## 6. 阅读排版浮层（v5 / v6，两 flavor 共用结构）
+
+入口：`MainActivity.MainContent` 全局顶栏的 `Aa` IconButton，仅阅读页显示；`showTypographyPanel` 用 `rememberSaveable` 提升在 `MainContent`。`ArticleDetailScreen` 在正文 `Box` **尾兄弟节点**条件插入 `TypographyOverlay`（`ArticleWebView` 始终在 slot 0，绝不包进 `if/else`、绝不放到浮层之前）。
+
+### 浮层几何与手势
+
+- 四形态统一 `align(Alignment.TopEnd)`（贴正文右上角、`Aa` 正下方）；`widthIn(max = 560.dp.coerceAtMost(maxWidth))`、`heightIn(max = maxHeight)` 只封顶，按内容包裹高度，内层 `verticalScroll`。
+- 吞触摸用 `Modifier.pointerInput` + `awaitPointerEvent(PointerEventPass.Final)` 只消费 `!isConsumed` 残留，保证面板内滚动 / 鼠标滚轮可用且空白处不透传 WebView（不得回退到默认 `Main` pass 全量 consume）。
+- 无 `Dialog` / `ModalDrawer` / `Popup` / `DropdownMenu` / scrim / 半透明 / 阴影 / 入场动画 / drag handle；遮挡正文是既定取舍，目的之一是不压缩 WebView 高度（避免平板横屏跌破 480px 媒体查询守卫）。
+- E-Ink 形态：`Surface(RectangleShape, Color.White, tonalElevation = 0.dp, shadowElevation = 0.dp, BorderStroke(2.dp, Color.Black))`；standard 用 `RoundedCornerShape(12.dp)` + `surface` + 零 elevation；**只换样式，不改分组、间距节奏、档位数或文案**。
+
+### 控件与档位（`ui/ReaderTypographyPanel.kt` + `util/ReaderTypography.kt`）
+
+六段按「符号字段 + 控件」**单行**排布（`TypographySection`：28dp 符号居左 + 8dp `Spacer` + `weight(1f)` 控件，`heightIn(min = 48.dp)`）。`BoxWithConstraints` 在 `maxWidth >= 480.dp` 时排两列（`sections.chunked(2)`）；560dp 浮层上限使面板内宽约 536dp，仅高于阈值 56dp，**不要顺手微调宽度上限或内边距**。六段只在 `sections` 列表定义一次，单/两列共用。
+
+| 配置项 | 控件 | 值域 / 语义 |
+| --- | --- | --- |
+| 字号 | `TypographyIndexStepper` | `FONT_SCALES = [85, 100, 120, 150]`，档位文本是**数值百分比**（`85% / 100% / 120% / 150%`，`reader_typography_font_size_percent`）；走 `WebSettings.textZoom`，`textZoomFor` = `round(125 * fontScale / 100)`，默认 100 → 125 |
+| 行距 | `TypographyStepper` | 1.4–2.0，step 0.1；`0f` 为 `UNSET = -1f`「跟随默认」（手机 1.6 / 平板 1.8） |
+| 行宽 | `TypographyIndexStepper` | 存储 `WIDTH_PERCENT = [0, 55, 70, 85]`（0 = 不限，不输出 `max-width`），展示序 `WIDTH_STEP_ORDER = [1, 2, 3, 0]` → 「窄 / 中 / 宽 / 全宽」，`全宽` 在最右端；`buildCss()` 只输出 `max-width:百分比` + `margin:0 auto`，**不用 `em`/`px`**（v5 `em` 在平板上「宽」实测仅 280dp / 40%，与「全宽」667dp / 95% 差 2.4 倍，v6 改百分比后与字号、设备解耦，单调性天然成立） |
+| 段落间距 | `TypographyStepper` | 0.8–2.0 em，step 0.1；同样有 `UNSET` 哨兵 |
+| 字体族 | `TypographyTwoWaySwitch` | 无衬线（跟随 CSS）/ 衬线（系统 `Georgia,'Times New Roman',serif`） |
+| 对齐 | `TypographyTwoWaySwitch` | 左对齐 / 两端对齐 |
+
+- **48dp 触控与字形红线**：所有 `size(48.dp)` 的 `+`/`−` `OutlinedButton` 必须显式 `contentPadding = PaddingValues(0.dp)`，否则 M3 1.2.1 默认 24dp×2 内边距使内容宽为 0，`+`/`−` 字形不渲染（真机只看到空框、点击却生效）。到边界时忽略点击、**不置灰**。
+- 按钮样式：standard 显式 `primaryContainer` 实色底 + `1.dp outline` 描边（防浅色主题「白底融白底」），圆角 8dp；E-Ink 白底黑字 + 2dp 黑框 + `RectangleShape`。两档 `Switch` 在 E-Ink 用白钮黑轨 / 黑钮白轨 + 黑边，选中侧标签黑底白字。
+- 字段名用文本字形 `A / ↔ / ↕ / ¶ / Aa / ≡`，每个经 `clearAndSetSemantics { contentDescription = stringResource(...) }` 替换为字段名；`+`/`−`/`Switch` 的操作可访问名亦走 `stringResource`，`stringResource` 只在 `@Composable` 作用域提取。六个草稿全部 `rememberSaveable`。
+- 配置持久化在 `DataStoreManager` 的 6 个 `typo_*` key，由 `ReaderTypographyCodec` 宽容解析 + clamp，脏值回落 `ReaderTypography.DEFAULT`；`clearAll()` 随 `preferences.clear()` 清除。
+- **即时生效与阅读位置**：`LaunchedEffect(pageLoadTick, typography)` 区分「新页面首次应用」与「用户调节」；字号走 `textZoom`、其余尺寸由 `applyTypoCss` 就地替换 `<style id="miniread-typo-css">`（只写尺寸不写颜色，位于主题/平板表之后），**绝不重建 HTML**（`loadDataWithBaseURL` 只在 `LaunchedEffect(htmlContent)`）。用户调节时取改动前 `measureScrollSnapshot()` → 应用样式 → `delay(SCROLL_LAYOUT_SETTLE_DELAY_MS)` → `ReadingPositionResolver.resolve` → `scrollTo` 一次 + `scrollGuardUntil`。恢复 Effect 的 key 只有 `pageLoadTick` 与 `sizeSignature`，**绝不加 `typography` / `showTypographyPanel`**；浮层开合不改 WebView 尺寸，不触发重锚。
+
+## 7. 隐藏设置 / 帮助页 / 白名单选择器
+
+E-Ink 只换样式、不重排（`val eink = BuildConfig.IS_EINK`）：
+
+- 仅隐藏设置页（`HiddenSettingsScreen`）自带顶栏 `40.dp` + `titleMedium` + 20dp 返回/帮助图标；帮助页（`SettingsHelpScreen`）保持默认 `CenterAlignedTopAppBar`，无高度/标题样式/图标尺寸分支，仅示例卡片换 E-Ink 边框配色。`shouldShowTopBar == false` 时主 `Scaffold` 的 `contentWindowInsets = WindowInsets(0)`（避免二次消费状态栏高度）。编辑态 `rememberSaveable`。
+- `SettingsOutlinedButton`：直角（`RoundedCornerShape(0.dp)`）+ `BorderStroke(2.dp, Color.Black)` + 黑字 + 全零 elevation；主 `Button` 黑底白字 + 全零 elevation；`OutlinedTextField` 只改边框/光标/容器色，**error 语义色保留 M3 默认**。
+- `Switch` 选中白钮黑轨、未选中黑钮白轨 + 黑边；确认 `AlertDialog` 用 `RoundedCornerShape(8.dp)` + 同 shape 的 `Modifier.border(2.dp, Color.Black, dialogShape)`（四角 shape 不一致会露出方框）。
+- `FeedWhitelistPicker` 自绘 `Dialog`（不可换 `AlertDialog`，其 `text` 槽无内建滚动会触发无限高度约束）：`DialogProperties(usePlatformDefaultWidth = false)` + `Surface.heightIn(max = 560.dp)` + `Box(weight(1f, fill = false))`；E-Ink 白底零阴影 + `BorderStroke(1.dp, Color.Black)`（`RoundedCornerShape(16.dp)`），行项 56dp 触控、Checkbox 未选中 `DarkGray`；`feeds` 用 `observeAsState()` 可空重载区分「未加载」与「已加载为空」，不裁剪失效已选 id。
+- `SettingsHelpScreen` 定位用 `scrollToItem` 瞬移，**不用** `animateScrollToItem`（E-Ink 拖影）；`?section=` 的 `navArgument` 必须有 `defaultValue = ""`。
+
+## 8. 动画边界与红线（不要绝对化）
+
+生产代码中**不存在** `if (BuildConfig.IS_EINK) snap() else spring()`，也没有全局禁用动画的开关。准确口径是「关键阅读、排版与设置交互刻意瞬切，E-Ink 不使用滑入/位移/拖影动画，也不用 scrim/阴影/半透明」：
+
+- 排版浮层直接 `if (visible)` 组合，无 `AnimatedVisibility` / `animate*AsState`；阅读位置恢复与排版重锚均单次 `scrollTo`；帮助页定位用 `scrollToItem`。
+- **仍存在的动画**：`EntryListScreen.EntryItem` 的 `AnimatedVisibility` 使用两 flavor 无分支的 `fadeIn(animationSpec = tween(300))` / `fadeOut(tween(300))`（E-Ink 分支只把滑动背景换成白底 2dp 黑框）；`SnackbarHost` 自带淡入淡出未改。因此不要写「全应用绝对零动画」。
+
+## 9. 已删除 / 不得复活
+
+`EInkConfig.kt` / `EInkUtils.kt`（2026-12-01 删除）、`assets/magick.css` 与 `assets/fonts/`（issue #20 删除）、旧 `TypographyDockHandle` / 比例分支 / `isTablet` 分支、`currentFocus` 版音量键翻页、Coil/`AsyncImage` 灰度图片管线均非现状。历史论证见 [KNOWN_PITFALLS.md](./KNOWN_PITFALLS.md)，删除记录见 [AGENTS.md](../AGENTS.md) §7；不要按 2025 年旧 UI 差异文档中的伪代码或建议回改。

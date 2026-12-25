@@ -1,6 +1,6 @@
 # Build Flavors 实施总结
 
-> **L3 历史存档**（写于 2025-10 flavor 合并期，2026-11-13 标注）。本文是当时的实施总结，**不保证与当前代码一致，勿据此判断现状**。文中链接原按仓库根目录书写，因归档到 `doc/archive/` 已改为相对路径。现行规则见 [AGENTS.md](../../AGENTS.md)，文档总入口见 [doc/README.md](../README.md)。
+> **L3 历史存档 · 只读 · 可能过期**（2025-10 期间记录，2026-12-23 复核标注）。本文仅保留当时的过程与配置事实，**不保证与当前代码／配置一致，不得据此判断现状或照抄配置**；历史正文与旧配置事实不改写。现行权威见 [AGENTS.md](../../AGENTS.md) §0.2；文档地图见 [doc/README.md](../README.md)，本目录说明见 [archive/README.md](./README.md)。 文中链接原按仓库根目录书写，因归档到 `doc/archive/` 已改为相对路径。
 
 ## ✅ 已完成的工作
 
@@ -171,7 +171,7 @@ val backgroundColor = EInkConfig.Colors.Background
 
 - **查看文档**：[doc/README.md](../README.md)
 - **快速参考**：[doc/QUICK_REFERENCE.md](../QUICK_REFERENCE.md)
-- **常见问题**：[doc/BUILD_FLAVORS_GUIDE.md](../BUILD_FLAVORS_GUIDE.md#常见问题)
+- **常见问题**：[doc/BUILD_FLAVORS_GUIDE.md](../BUILD_FLAVORS_GUIDE.md#5-常见问题)
 
 ## ✨ 最佳实践遵循
 
