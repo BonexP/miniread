@@ -298,7 +298,7 @@ MiniRead 是基于 **Jetpack Compose + Material 3** 的 Miniflux（自建 RSS）
 | 文档 | 层级与定位 |
 | --- | --- |
 | [AGENTS.md](AGENTS.md) | L1 **唯一权威开发指令**：§0.2 单一红线清单、硬约束、禁区、已知坑索引、发布与 VCS 纪律。 |
-| [README.md](README.md) | L1：项目简介、功能、双变体与快速命令。 |
+| [README.md](README.md) | L1：项目门面——简介、下载与首次使用、功能、双变体、源码构建与文档入口。 |
 | [doc/README.md](doc/README.md) | L1：**唯一文档地图**、分层、主题归属与维护规则。 |
 | [doc/QUICK_BUILD_REFERENCE.md](doc/QUICK_BUILD_REFERENCE.md) | L1：构建／测试／CI 命令与产物矩阵（唯一命令速查）。 |
 | [doc/BUILD_GUIDE.md](doc/BUILD_GUIDE.md) | L1：完整构建、签名、CI 与排障。 |
