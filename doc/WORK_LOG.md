@@ -1,6 +1,6 @@
 # Build Flavors 合并工作日志
 
-> **L3 历史存档**（2025-10-26 的合并过程日志，2026-11-13 标注）。本文逐日记录当时的决策与操作，**不保证与当前代码一致**；含已过期的 flavor 级 `versionNameSuffix` 示范（如 L213/L222）与旧版本号，**勿照抄**。现行规则见 [AGENTS.md](../AGENTS.md) §6。
+> **L3 历史存档 · 只读 · 可能过期**（2025-10 flavor 合并期记录，2026-12-23 复核标注）。本文仅保留当时的配置示范与过程事实，**不保证与当前代码／配置一致，不得据此判断现状或照抄配置**；历史正文与旧配置事实不改写。现行权威见 [AGENTS.md](../AGENTS.md) §0.2、[BUILD_FLAVORS_GUIDE.md](./BUILD_FLAVORS_GUIDE.md)；文档地图见 [doc/README.md](./README.md)。 含已过期的 flavor 级 `versionNameSuffix` 示范（如 L213/L222）与旧版本号，勿照抄。
 
 ## 项目信息
 

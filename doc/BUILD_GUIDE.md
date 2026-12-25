@@ -1,417 +1,103 @@
-# MiniRead 多 Flavor 构建指南
+# MiniRead 完整构建指南
 
-本文档详细说明如何在 Android Studio 和 GitHub Workflow 中构建 MiniRead 的多个产品变体（Flavors）。
+> **L1 权威**：构建、签名、CI 与排障的完整说明。日常命令矩阵见 [QUICK_BUILD_REFERENCE.md](QUICK_BUILD_REFERENCE.md)；双 flavor 机制见 [BUILD_FLAVORS_GUIDE.md](BUILD_FLAVORS_GUIDE.md)；发版操作见 [../.agents/skills/miniread-release/SKILL.md](../.agents/skills/miniread-release/SKILL.md)。
 
-## 📋 目录
+## 1. 版本与工具链事实
 
-- [Android Studio 操作指南](#android-studio-操作指南)
-- [命令行构建](#命令行构建)
-- [GitHub Workflow](#github-workflow)
-- [构建变体说明](#构建变体说明)
-- [故障排除](#故障排除)
+版本号**唯一真源**是 [../app/build.gradle.kts](../app/build.gradle.kts) 顶部的 `appVersionName` / `appVersionCode`（当前值见 [../AGENTS.md](../AGENTS.md) §0.2／§1，本文不复制数字以免漂移）。`defaultConfig` 直接引用这两个 extra 值；只有 `debug` buildType 加 `versionNameSuffix = "-debug"`（`debugVersionSuffix`），**禁止**给 flavor 或 release 加版本名后缀。CI 发布按 `github.ref_name` 命名产物，与附注 tag 文本对应。
 
----
+| 项 | 当前取值 |
+| --- | --- |
+| namespace / applicationId | `com.i.miniread`；`eink` flavor 追加 `.eink` |
+| minSdk / targetSdk / compileSdk | 25 / 34 / 34 |
+| Java / `kotlinOptions.jvmTarget` | 1.8 |
+| AGP / Kotlin / Gradle wrapper | 8.4.0 / 1.9.10 / 8.6 |
+| Compose BOM / `kotlinCompilerExtensionVersion` | 2024.02.00 / 1.5.3（无 KSP） |
+| CI JDK | 17（Temurin） |
+| `gradle.properties` | `org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8`，`android.useAndroidX=true`，`android.nonTransitiveRClass=true`；`org.gradle.parallel` 默认注释关闭 |
 
-## Android Studio 操作指南
+`material-icons-extended` 版本由 Compose BOM 托管，不写 version；`androidx.preference` 仍在依赖中（配套历史遗留 `SettingsFragment`）。
 
-### 方法 1：使用 Build Variants 面板（推荐）
+## 2. Android Studio 构建
 
-#### 1. 打开 Build Variants 窗口
+1. 打开 `View → Tool Windows → Build Variants`，在 `app` 模块选择 `standardDebug` / `standardRelease` / `einkDebug` / `einkRelease`。
+2. 点 Run / Debug 安装所选变体；`./gradlew tasks` 与 Gradle 面板列出全部可用任务。
+3. `Build → Generate Signed Bundle / APK` 不是正式发布路径：本地无正式 keystore 时 release 会回退 debug 签名，仅用于回归。
 
-在 Android Studio 中：
-- 点击左侧边栏的 **Build Variants** 标签
-- 或通过菜单: `View` → `Tool Windows` → `Build Variants`
+## 3. 命令行构建与产物
 
-#### 2. 选择构建变体
+Windows 用 `gradlew.bat`，Unix/Git Bash 用 `./gradlew`。命令清单见 [QUICK_BUILD_REFERENCE.md](QUICK_BUILD_REFERENCE.md)；此处只说明结果与约束：
 
-在 Build Variants 窗口中，你会看到类似这样的选项：
+- 四个变体：`standardDebug`、`standardRelease`、`einkDebug`、`einkRelease`。
+- 产物路径：`app/build/outputs/apk/<flavor>/<buildType>/app-<flavor>-<buildType>.apk`。
+- `debug`：`isMinifyEnabled = false`，`isDebuggable = true`，版本名带 `-debug`。
+- `release`：`isMinifyEnabled = true` + `isShrinkResources = true`，版本名无后缀；启用 R8 后必须回归**定向拦截与图片加载**（见 [AGENTS.md](../AGENTS.md) 坑 10）。
 
-| Module | Active Build Variant |
-|--------|---------------------|
-| app    | standardDebug ▼     |
+## 4. 签名机制
 
-点击下拉菜单，你将看到所有可用的构建变体：
-- ✅ **standardDebug** - 标准版 Debug
-- ✅ **standardRelease** - 标准版 Release
-- ✅ **einkDebug** - E-Ink 版 Debug
-- ✅ **einkRelease** - E-Ink 版 Release
+`app/build.gradle.kts` 通过 `hasReleaseKeystore` 决定是否配置正式签名：仅当环境变量 `KEYSTORE_FILE` 非空**且对应文件存在**时，`signingConfigs.release` 读取 `KEYSTORE_FILE`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD`；否则 `buildTypes.release` 回退 `signingConfigs.debug`。
 
-#### 3. 切换变体
+- 本地回退签名**只用于构建回归**，不能作为分发包；`local.properties` 只保存 SDK 路径，不参与签名。
+- 正式发布由 CI 的 `release.yml` 解码 `KEYSTORE_BASE64` 到 `$RUNNER_TEMP/my-release-key.jks` 并注入上述四个环境变量。
+- `release.yml` 在上传前执行 `Verify release signing` 安全闸：对每个 release APK 跑 `zipalign -c -p 4`、`apksigner verify --print-certs`，拒绝含 `Android Debug` 的证书，并要求证书 SHA-256 与解码出的 release keystore 完全一致；任一不满足即 fail the build，不会发布 debug 签名的 release 包。
 
-- 选择你想要的变体（例如 `einkDebug`）
-- Android Studio 会自动重新索引项目
-- 现在运行或调试将使用所选的变体
+所需 GitHub Secrets（`Settings → Secrets and variables → Actions`）：
 
-#### 4. 构建所有变体
-
-**选项 A：通过 Gradle 面板**
-1. 打开右侧的 **Gradle** 面板
-2. 展开 `miniread` → `app` → `Tasks` → `build`
-3. 双击以下任务：
-   - `assembleStandardDebug` - 构建标准版 Debug
-   - `assembleStandardRelease` - 构建标准版 Release
-   - `assembleEinkDebug` - 构建 E-Ink 版 Debug
-   - `assembleEinkRelease` - 构建 E-Ink 版 Release
-   - `assembleDebug` - 构建所有 Debug 变体
-   - `assembleRelease` - 构建所有 Release 变体
-   - **`assemble`** - **构建所有变体** ⭐
-
-**选项 B：通过菜单**
-1. `Build` → `Generate Signed Bundle / APK...`
-2. 选择 **APK**
-3. 在 Build Variants 部分，勾选你想要的变体：
-   - ☑ standardDebug
-   - ☑ standardRelease
-   - ☑ einkDebug
-   - ☑ einkRelease
-4. 点击 **Finish**
-
-### 方法 2：使用 Terminal（最快速）
-
-在 Android Studio 底部的 **Terminal** 标签中：
-
-```bash
-# 构建所有变体（Debug + Release）
-./gradlew assemble
-
-# 或者分别构建
-./gradlew assembleStandardDebug assembleEinkDebug
-./gradlew assembleStandardRelease assembleEinkRelease
-```
-
-### 查看构建结果
-
-构建完成后，APK 文件位于：
-
-```
-app/build/outputs/apk/
-├── standard/
-│   ├── debug/
-│   │   └── app-standard-debug.apk
-│   └── release/
-│       └── app-standard-release.apk (或已签名版本)
-└── eink/
-    ├── debug/
-    │   └── app-eink-debug.apk
-    └── release/
-        └── app-eink-release.apk (或已签名版本)
-```
-
-在 Android Studio 中右键点击 APK 文件，选择 **Show in Explorer/Finder** 可快速打开文件夹。
-
----
-
-## 命令行构建
-
-### 基本命令
-
-```bash
-# 进入项目根目录
-cd /path/to/miniread
-
-# 赋予执行权限（仅首次需要）
-chmod +x gradlew
-
-# 构建所有变体
-./gradlew assemble
-```
-
-### 分别构建各个变体
-
-```bash
-# Debug 构建
-./gradlew assembleStandardDebug   # 标准版 Debug
-./gradlew assembleEinkDebug       # E-Ink 版 Debug
-./gradlew assembleDebug           # 所有 Debug 变体
-
-# Release 构建
-./gradlew assembleStandardRelease # 标准版 Release
-./gradlew assembleEinkRelease     # E-Ink 版 Release
-./gradlew assembleRelease         # 所有 Release 变体
-```
-
-### 清理并重新构建
-
-```bash
-# 清理之前的构建
-./gradlew clean
-
-# 清理后构建所有变体
-./gradlew clean assemble
-```
-
-### 构建 + 安装（需要连接设备）
-
-```bash
-# 安装 Standard Debug
-./gradlew installStandardDebug
-
-# 安装 E-Ink Debug
-./gradlew installEinkDebug
-
-# 卸载
-./gradlew uninstallStandardDebug
-./gradlew uninstallEinkDebug
-```
-
-### 同时构建并安装两个版本
-
-```bash
-# 构建并安装 Standard 和 E-Ink Debug 版本
-./gradlew assembleStandardDebug assembleEinkDebug && \
-adb install -r app/build/outputs/apk/standard/debug/app-standard-debug.apk && \
-adb install -r app/build/outputs/apk/eink/debug/app-eink-debug.apk
-```
-
-### 并行构建（加速）
-
-```bash
-# 使用多个 worker 进程并行构建
-./gradlew assemble --parallel --max-workers=4
-
-# 启用构建缓存
-./gradlew assemble --build-cache
-```
-
----
-
-## GitHub Workflow
-
-### 自动构建触发器
-
-#### 1. Debug 构建 (`.github/workflows/build.yml`)
-
-**触发条件：**
-- 推送到 `main` 或 `develop` 分支
-- Pull Request 到 `main` 或 `develop`
-- 手动触发
-
-**构建内容：**
-- Standard Debug APK
-- E-Ink Debug APK
-
-**获取 APK：**
-1. 进入 GitHub 仓库的 **Actions** 标签
-2. 选择最近的 workflow 运行
-3. 在 **Artifacts** 区域下载：
-   - `MiniRead-standard-debug`
-   - `MiniRead-eink-debug`
-
-#### 2. Release 构建 (`.github/workflows/release.yml`)
-
-**触发条件：**
-- 推送带 `v*` 前缀的 tag（例如 `vX.Y.Z`；`<tag>` 用实际版本号替换）
-
-**构建内容：**
-- Standard Release APK（已签名）
-- E-Ink Release APK（已签名）
-
-**获取 APK：**
-- 在 GitHub 的 **Releases** 页面下载
-
-### 手动触发 Debug 构建
-
-1. 进入 GitHub 仓库的 **Actions** 标签
-2. 选择 **Build Debug APKs** workflow
-3. 点击 **Run workflow** 按钮
-4. 选择分支，点击 **Run workflow**
-5. 等待构建完成后，在 **Artifacts** 区域下载 APK
-
-### 创建 Release
-
-```bash
-# 1. 打上版本标签（附注 tag；把 vX.Y.Z 换成 appVersionName）
-git tag -a vX.Y.Z -m "MiniRead X.Y.Z — <本版要点>"
-
-# 2. 推送标签到 GitHub（🚫 推送 / 打 tag 前须取得用户明确授权，见 AGENTS.md §9）
-git push origin vX.Y.Z
-
-# 3. GitHub Actions 会自动：
-#    - 构建 Standard 和 E-Ink 的 Release APK
-#    - 签名 APK
-#    - 创建 GitHub Release
-#    - 上传两个 APK 到 Release
-```
-
-### Workflow 配置说明
-
-#### Release Workflow 特点
-
-- ✅ 同时构建两个 flavor
-- ✅ 自动重命名 APK（包含版本号）
-- ✅ 生成详细的 Release 说明
-- ✅ 使用 GitHub Secrets 进行签名
-
-#### 所需的 GitHub Secrets
-
-在仓库的 `Settings` → `Secrets and variables` → `Actions` 中添加：
-
-| Secret Name | 说明 |
-|-------------|------|
-| `KEYSTORE_BASE64` | Keystore 文件的 Base64 编码 |
-| `KEYSTORE_PASSWORD` | Keystore 密码 |
-| `KEY_ALIAS` | 密钥别名 |
+| Secret | 用途 |
+| --- | --- |
+| `KEYSTORE_BASE64` | release keystore 的 Base64 内容（CI 解码到临时文件） |
+| `KEYSTORE_PASSWORD` | keystore 密码 |
+| `KEY_ALIAS` | 签名密钥别名 |
 | `KEY_PASSWORD` | 密钥密码 |
 
-**生成 KEYSTORE_BASE64：**
-```bash
-base64 -i your-keystore.jks | pbcopy  # macOS
-base64 -w 0 your-keystore.jks          # Linux
-```
+生成 Base64：`base64 -w 0 your-keystore.jks`（Linux）或 `base64 -i your-keystore.jks | pbcopy`（macOS）。不要把 keystore 或密码提交到仓库。
 
----
+## 5. GitHub Actions
 
-## 构建变体说明
+### `build.yml`（[../.github/workflows/build.yml](../.github/workflows/build.yml)）
 
-### Standard 版本
-- **应用 ID**: `com.i.miniread`
-- **应用名称**: MiniRead
-- **特性**: 
-  - 完整的 Material Design 3 主题
-  - 支持动态颜色（Material You）
-  - 支持深色模式
-  - 流畅的动画效果
-- **适用设备**: 常规 Android 手机和平板
+触发：`push` / `pull_request` 到 `main`、`develop`，以及 `workflow_dispatch`。`build` job 依次执行：
 
-### E-Ink 版本
-- **应用 ID**: `com.i.miniread.eink`
-- **应用名称**: MiniRead E-Ink
-- **特性**:
-  - 高对比度黑白 UI
-  - 白色背景 + 黑色边框设计
-  - 禁用所有动画
-  - 优化的文本渲染
-  - 强制浅色主题
-- **适用设备**: 电子墨水屏设备（如 BOOX、文石等）
+1. 双 flavor 纯 JVM 单测：`testStandardDebugUnitTest testEinkDebugUnitTest`（当前例数见 [../AGENTS.md](../AGENTS.md) §0.2／§3）。
+2. 双 flavor lint：`lintStandardDebug lintEinkDebug`。
+3. 分别构建 `assembleStandardDebug`、`assembleEinkDebug`，上传两个 artifact：`MiniRead-standard-debug`、`MiniRead-eink-debug`（保留 30 天）。
+4. 仅 `pull_request` 时额外跑 `assembleStandardRelease`、`assembleEinkRelease`，验证 R8 / 资源收缩能通过（此时无 keystore，回退 debug 签名，仅作构建校验）。
 
-### 两个版本的关系
+`ui-smoke` job 仅在 `workflow_dispatch` 时启动：用 `reactivecircus/android-emulator-runner@v2` 起 API 34 AVD（必要时生成 `~/.android/debug.keystore`），执行 `connectedStandardDebugAndroidTest`（`ListItemSmokeTest` 5 例：三个列表项标题渲染、排版面板六段存在、`+/−` 字形存在；**仅 `CategoryItem` 断言点击回调**）。
 
-✅ **可以同时安装** - 不同的应用 ID，互不冲突
-✅ **独立数据** - 各自维护独立的用户数据
-✅ **共享代码** - 约 95% 的代码共享，只有 UI 层有差异
+### `release.yml`（[../.github/workflows/release.yml](../.github/workflows/release.yml)）
 
----
+**唯一触发条件**：`push` 到 `v*` tag（如 `v1.4.1`）；不依赖附注 tag 内容，只用 `github.ref_name`。`permissions.contents: write`，`cancel-in-progress: false`。
 
-## 故障排除
+完整流程：
 
-### 问题 1：构建失败 - "Task 'assembleStandard' not found"
+1. Checkout、JDK 17（`setup-java@v4`）、Gradle（`setup-gradle@v4`）、Android SDK（`android-actions/setup-android@v4`，v2 会因 Google 移除 `tools` 包失败）。
+2. 解码 `KEYSTORE_BASE64` 到 `$RUNNER_TEMP/my-release-key.jks`，写入 `KEYSTORE_FILE` 到 `$GITHUB_ENV`。
+3. 双 flavor 单测：`testStandardDebugUnitTest testEinkDebugUnitTest`。
+4. 分别构建 `assembleStandardRelease`、`assembleEinkRelease`，注入 keystore 相关 secrets。
+5. `Verify release signing`：`zipalign -c -p 4` + `apksigner verify --print-certs`、拒绝 Android Debug 证书、比对证书 SHA-256 与 keystore 指纹。
+6. 重命名为 `MiniRead-standard-${{ github.ref_name }}.apk` / `MiniRead-eink-${{ github.ref_name }}.apk`。
+7. `softprops/action-gh-release@v2` 创建 GitHub Release 并上传两个 APK，正文列出两变体文件、applicationId 与同机共存说明。
 
-**原因**: Gradle 任务名称区分大小写
+🚫 **推送远程 / 打 tag / 建 Release 每次需用户明确授权**；发布操作按 [../.agents/skills/miniread-release/SKILL.md](../.agents/skills/miniread-release/SKILL.md) 执行，tag 归 git 独占（`git tag -a`），不得用 `jj tag set` 或 `jj git push --all`。
 
-**解决**:
-```bash
-# ❌ 错误
-./gradlew assemblestandard
+## 6. 故障排除
 
-# ✅ 正确（注意大写）
-./gradlew assembleStandardDebug
-```
+| 症状 | 原因与处理 |
+| --- | --- |
+| `Task 'assembleStandard' not found` | Gradle 任务区分大小写；用 `assembleStandardDebug` 等完整变体任务名 |
+| Release 包是 debug 签名 | 检查 `KEYSTORE_FILE` 是否非空且文件存在；四个签名环境变量只对 Gradle 进程可见。CI 上出现此情况会被 `Verify release signing` 拦下，先查 secrets 与 Base64 解码 |
+| 切换 Build Variant 后代码提示异常 | Android Studio `File → Invalidate Caches... → Invalidate and Restart` 后重新同步 |
+| APK 找不到 | 查 `app/build/outputs/apk/<flavor>/<buildType>/app-<flavor>-<buildType>.apk` |
+| `connectedStandardDebugAndroidTest` 报 keystore 相关错误 | 仪器测试需要 `~/.android/debug.keystore`（及 `.lock`）；受限沙箱下需放开该路径的文件访问，CI 的 `ui-smoke` job 会在缺失时用 `keytool` 生成 |
+| 删除资源后体积没变小 | 增量缓存会保留旧资产；体积测量前必须 `./gradlew clean`，见发布 skill |
+| R8 / 资源收缩后定向拦截或图片加载异常 | release 默认开启 `isMinifyEnabled` + `isShrinkResources`；先回归这两条路径，再决定调整混淆配置（见 [AGENTS.md](../AGENTS.md) 坑 10） |
+| CI `android-actions/setup-android@v2` 报 `Failed to find package 'tools'` | 必须使用 v4，v2 请求的 `tools` 包已被 Google 移除 |
+| `gradlew: Permission denied` | 在 Linux/macOS/Git Bash 跑 `chmod +x ./gradlew`；注意仓库级 jj EOL 配置须保持 `working-copy.eol-conversion = "input-output"`，否则 `gradlew` 可能被写成 CRLF |
 
-### 问题 2：无法切换 Build Variant
+## 7. 相关文档
 
-**解决**:
-1. `File` → `Invalidate Caches...`
-2. 选择 **Invalidate and Restart**
-3. 重启后重新选择 Build Variant
-
-### 问题 3：Release 构建失败 - 签名错误
-
-**检查**:
-1. 环境变量是否配置正确（`app/build.gradle.kts` **只**读 `System.getenv("KEYSTORE_FILE")`；`local.properties` 仅存 SDK 路径，不参与签名）。缺变量时会自动回退 debug 签名，属 §6 既定行为：
-   ```bash
-   export KEYSTORE_FILE=/path/to/keystore.jks
-   export KEYSTORE_PASSWORD=your_password
-   export KEY_ALIAS=your_alias
-   export KEY_PASSWORD=your_key_password
-   ```
-
-**本地 Debug 签名构建**:
-```bash
-# 使用 Debug 签名
-./gradlew assembleDebug
-```
-
-### 问题 4：APK 文件找不到
-
-**位置**:
-```
-app/build/outputs/apk/<flavor>/<buildType>/app-<flavor>-<buildType>.apk
-```
-
-**快速查找**:
-```bash
-find app/build/outputs/apk -name "*.apk" -type f
-```
-
-### 问题 5：构建很慢
-
-**优化方案**:
-
-1. **启用并行构建** - 在 `gradle.properties` 中添加：
-   ```properties
-   org.gradle.parallel=true
-   org.gradle.caching=true
-   org.gradle.configureondemand=true
-   ```
-
-2. **增加 Gradle 内存**:
-   ```properties
-   org.gradle.jvmargs=-Xmx4096m -XX:MaxPermSize=512m
-   ```
-
-3. **使用 Gradle Daemon**:
-   ```properties
-   org.gradle.daemon=true
-   ```
-
-### 问题 6：GitHub Actions 构建失败
-
-**常见原因**:
-1. Secrets 未正确配置
-2. Keystore Base64 编码错误
-3. Gradle wrapper 权限问题
-
-**解决**:
-- 检查 Actions 日志中的详细错误信息
-- 验证所有 Secrets 都已正确添加
-- 确保 `gradlew` 有执行权限
-
----
-
-## 快速参考
-
-### Android Studio
-```
-1. Build Variants 面板 → 选择变体 → Run
-2. Gradle 面板 → Tasks → build → assemble → 双击
-3. Terminal → ./gradlew assemble
-```
-
-### 命令行
-```bash
-./gradlew assemble                    # 构建所有
-./gradlew assembleDebug               # 所有 Debug
-./gradlew assembleRelease             # 所有 Release
-./gradlew assembleStandardDebug       # Standard Debug
-./gradlew assembleEinkDebug           # E-Ink Debug
-```
-
-### GitHub
-```bash
-git tag -a vX.Y.Z -m "MiniRead X.Y.Z — <本版要点>"   # 创建附注标签（换成实际版本号）
-git push origin vX.Y.Z                # 触发 Release 构建（推送需授权，见 AGENTS.md §9）
-```
-
----
-
-## 更多资源
-
-- 📖 [Build Flavors 实现指南](./BUILD_FLAVORS_GUIDE.md)
-- 🔄 [代码迁移指南](./MIGRATION_GUIDE.md)
-- 📱 [设备兼容性](./DEVICE_COMPATIBILITY.md)
-- 🎨 [UI 差异说明](./UI_DIFFERENCES.md)
-
----
-
-**最后更新**: 2025-10-26
-
+- [QUICK_BUILD_REFERENCE.md](QUICK_BUILD_REFERENCE.md) — 命令与产物速查
+- [BUILD_FLAVORS_GUIDE.md](BUILD_FLAVORS_GUIDE.md) — 双 flavor 机制
+- [CHECKLIST.md](CHECKLIST.md) — 可执行检查清单
+- [../.agents/skills/miniread-release/SKILL.md](../.agents/skills/miniread-release/SKILL.md) — 唯一发布 runbook

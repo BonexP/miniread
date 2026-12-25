@@ -1,6 +1,6 @@
 # MiniRead v1.4.1
 
-> **发布说明**：本文描述 v1.4.1 tag（2026-12-23）发布当时的状态。
+> **发布说明**：本文描述 v1.4.1 tag（2026-12-23）发布当时的状态，按约定冻结；后续发版将整份重写而非追加，历史演进见 [CHANGELOG.md](CHANGELOG.md)，当前版本真源见 [app/build.gradle.kts](app/build.gradle.kts)。文中「本次执行成功」为发布当时记录，非重新构建结论。
 
 MiniRead 是基于 Jetpack Compose + Material Design 3 的 Miniflux 自建 RSS 服务 Android 客户端。
 

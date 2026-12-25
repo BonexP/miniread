@@ -1,6 +1,6 @@
 ---
 name: miniread-release
-description: MiniRead 仓库（Jetpack Compose + Miniflux，双 flavor，jj+git colocated）的版本发布流程。用于打 tag、发 GitHub Release、升版本号、写 CHANGELOG/RELEASE_NOTES、同步文档版本口径。触发词：发布新版本 / 发版 / 打 tag / release / 升版本号 / 改 appVersionName / 发 GitHub Release / bump version / 这条 issue 该发什么版本。即使没明确说"发布"，只要涉及"改版本号"、"打版本标签"、"准备 release notes"、"这次改动该给 1.x 多少"，都要用本技能——本项目有 5 处版本号必须同步、jj 与 git 双 VCS 的指针陷阱、必须 clean 才能测准的包体积、以及 PowerShell 改中文文档会毁文件的编码坑，凭通用 git 经验做会出错。
+description: MiniRead 仓库（Jetpack Compose + Miniflux，双 flavor，jj+git colocated）的版本发布流程。用于打 tag、发 GitHub Release、升版本号、写 CHANGELOG/RELEASE_NOTES、同步文档版本口径。触发词：发布新版本 / 发版 / 打 tag / release / 升版本号 / 改 appVersionName / 发 GitHub Release / bump version / 这条 issue 该发什么版本。即使没明确说"发布"，只要涉及"改版本号"、"打版本标签"、"准备 release notes"、"这次改动该给 1.x 多少"，都要用本技能——本项目有 1 个版本真源 + 5 个文档镜像、jj 与 git 双 VCS 的指针陷阱、必须 clean 才能测准的包体积、以及 PowerShell 改中文文档会毁文件的编码坑，凭通用 git 经验做会出错。
 ---
 
 # MiniRead 发布流程
@@ -8,7 +8,7 @@ description: MiniRead 仓库（Jetpack Compose + Miniflux，双 flavor，jj+git 
 本仓库的发布不是标准 `git commit && git tag && git push`。三个结构性差异让它容易出错：
 
 1. **jj 与 git colocated**——两套 HEAD，混用时提交会"消失"（实际在 jj 历史里）
-2. **版本号散落 5 处**——漏一处就是文档与代码背离（本仓库历史上已发生过多次）
+2. **版本号 1 个真源 + 5 个文档镜像**——漏一处就是文档与代码背离（本仓库历史上已发生过多次）
 3. **APK 体积必须 `clean` 后测**——增量缓存会让删除的资产仍留在包里，读数直接差一半
 
 下面按真实执行顺序。
@@ -33,11 +33,11 @@ grep -n 'appVersion' app/build.gradle.kts
 版本号唯一来源是 `app/build.gradle.kts` 顶部两行：
 
 ```kotlin
-val appVersionName by extra("1.4.0")
-val appVersionCode by extra(140)
+val appVersionName by extra("1.4.1")
+val appVersionCode by extra(141)
 ```
 
-**这是 SemVer，但 `versionCode` 只有 3 位（131 → 140），不要写 1400。** 现有约定：minor 升一位进百位（130 → 140），patch 升个位（130 → 131）。
+**这是 SemVer，但 `versionCode` 只有 3 位（140 → 141），不要写 1410。** 现有约定：minor 升一位进百位（130 → 140），patch 升个位（140 → 141）。
 
 判定规则：
 
@@ -52,9 +52,9 @@ val appVersionCode by extra(140)
 
 ---
 
-## 2. 改版本号（5 处，必须全改）
+## 2. 改版本号（1 个真源 + 5 个文档镜像；其余 L1 只写指针）
 
-`app/build.gradle.kts` 改完后，同步这四份文档：
+`app/build.gradle.kts` 改完后，同步以下四份文档的五个镜像位置（`AGENTS.md` 出现两次）；`scripts/check-release.sh` / `.ps1` 会按精确字面量核对。**其它 L1 文档不得硬编码当前版本号或当前测试例数，只写指向 `AGENTS.md` §0.2／§1／§3 的指针**；`CHANGELOG.md`、`RELEASE_NOTES.md` 与带快照日期的 L2／L3 文档不纳入同步，历史数值不回写。
 
 | 文件 | 要找的字面量 |
 |---|---|
@@ -63,7 +63,7 @@ val appVersionCode by extra(140)
 | `doc/README.md` | `当前版本：**vX.Y.Z**（versionCode NNN）` |
 | `doc/BUILD_FLAVORS_GUIDE.md` | `（当前 **X.Y.Z / NNN**）` |
 
-另外若测试例数变了，`AGENTS.md` 还有两处（§0.2 测试行 + §3 source set 表的 `**NNN 个用例**`）。
+另外若测试例数变了，`AGENTS.md` 还有两处（§0.2 测试行 + §3 source set 表的 `**NNN 个用例**`）；当前实际值以 `app/build.gradle.kts` 与 `app/src/test/` 为准，本文不重复数字。禁止给 flavor 或 release buildType 加 `versionNameSuffix`（仅 debug 允许 `-debug`）。
 
 ### ⚠️ 改文档的姿势很重要
 
@@ -96,21 +96,21 @@ $c = $c.Replace('旧','新')
 
 | 你改了什么 | 必须同步的文档 | 具体位置 |
 |---|---|---|
-| **删了文件 / 目录 / 公开 API** | `AGENTS.md` **§7 禁区表** | 该条改成 `~~删除线~~` + 「✅ 已于 YYYY-MM-DD 删除（issue #N）」，并写删除依据（否则下一个人会问“为什么删的”） |
-| 同上 | `AGENTS.md` **§3 目录地图 / §4 模块职责** | 删掉或划掉该文件的描述；source set 表里的「N 个 .kt」要改 |
-| 同上 | `TECH_DEBT.md` | 如果该条在债务清单里，标记销账；`§3.1 禁区逐项` 表同步 |
-| **删了资产 / 改了打包配置** | `AGENTS.md` **§8 坑 20**、`TECH_DEBT.md` | 记录机制、实测体积、撤销步骤 |
-| **新增 / 改了坑（bug 回归）** | `AGENTS.md` **§8 已知坑** + `doc/KNOWN_PITFALLS.md` | §8 写**结论与硬数值**（注入截断也切不掉），KNOWN_PITFALLS 写「为什么」、回归点、实测数据 |
-| **改了硬约束 / 红线** | `AGENTS.md` **§0.2 速查表** + §6/§7/§8 正文 | §0.2 是防注入截断的冗余副本，**必须与正文一致** |
-| **改了架构 / 数据流** | `README.md` 的「项目结构」「文件说明」、`doc/TECHNICAL_SUMMARY.md` | README 是用户第一眼看到的，写错的代价最高 |
+| **删了文件 / 目录 / 公开 API** | `TECH_DEBT.md` **§5 已删除／已了结区** | 登记删除日期、issue 号、删除依据与恢复步骤（否则下一个人会问“为什么删的”、误把旧代码加回来） |
+| 同上 | `AGENTS.md` **§0.2 / §3 / §4 / §5 / §7** | 只删现行描述中的已删项；§7 禁区表只保留**现行禁区**，不给已删项加删除线；§3 source set 的「N 个 .kt」要改 |
+| 同上 | `TECH_DEBT.md` §3.1 禁区逐项 | 已了结项从现行禁区表移出，正文移至 §5 删除区 |
+| **删了资产 / 改了打包配置** | `AGENTS.md` **§8 坑 20**、`TECH_DEBT.md` §5 删除区 | 记录机制、实测体积、撤销步骤与守卫测试同步要求 |
+| **新增 / 改了坑（bug 回归）** | `AGENTS.md` **§8 已知坑** + `doc/KNOWN_PITFALLS.md` | §8 写**编号索引与当前结论**，§0.2 写硬数值，KNOWN_PITFALLS 写「为什么」、回归点、实测数据 |
+| **改了硬约束 / 红线** | `AGENTS.md` **§0.2 单一红线清单** | §0.2 是唯一红线清单（集中在文件前段防注入截断）；正文只写机制索引与论证入口，**不双写红线**；同步 KNOWN_PITFALLS / TECH_DEBT 对应条目 |
+| **改了架构 / 数据流** | `README.md` 的功能与双变体段、`doc/TECHNICAL_SUMMARY.md` | README 是用户第一眼看到的，写错的代价最高 |
 | **改了构建命令 / 变体 / CI** | `doc/QUICK_BUILD_REFERENCE.md`、`doc/BUILD_GUIDE.md`、`doc/BUILD_FLAVORS_GUIDE.md` | — |
 | **改了测试数量 / 测试策略** | `AGENTS.md` §0.2 + §3（两处） | 脚本会自动查这一项 |
 | **修了 issue** | `CHANGELOG.md` + 该 issue 的关闭评论 | 评论里写**改动 + 验证证据**，不只是“已修复” |
 
 ### 三个容易漏的文档动作
 
-1. **§7 禁区表的“划掉而不是删掉”**：删除一条禁区时保留行、加删除线、写明日期与 issue 号。直接删行会让人以为“从来没有这回事”，下次又会重新引入。
-2. **§0.2 与正文的双写**：AGENTS.md 很长，注入时会被截断（实测约前 160 行），所以硬约束在 §0.2 和正文各有一份。改一处必须改另一处，否则截断时读到的是旧值。
+1. **已删除项统一进 `TECH_DEBT.md` §5 删除区**：写明删除日期、issue 号、依据与恢复步骤（含守卫测试同步要求），而不在 AGENTS §7 禁区表加删除线。这样现行禁区表保持干净，历史删除依据也不丢。
+2. **AGENTS.md §0.2 单一红线清单 + 文档地图同步**：红线只维护 §0.2 一处，正文不双写；同时核对 AGENTS「配套文档分工」与 `doc/README.md` 完全一致（层级、角色、状态与维护规则）。
 3. **`RELEASE_NOTES.md` 是整份重写，不是追加**：它描述“当前这版”，不是“历史累积”。上一版的内容属于 `CHANGELOG`。
 
 ### 怎么确认自己没漏
@@ -134,7 +134,9 @@ git diff --name-only --diff-filter=D "$(git describe --tags --abbrev=0)"..HEAD -
   | while read base; do
       # 这些名字在文档里还出现吗
       grep -rln --include='*.md' -F "$base" . \
-        | grep -v '/doc/archive/' | grep -v 'CHANGELOG.md' | grep -v 'RELEASE_NOTES.md'
+        | grep -v '/doc/archive/' | grep -v 'CHANGELOG.md' | grep -v 'RELEASE_NOTES.md' \
+        | grep -v 'MIGRATION_GUIDE.md' | grep -v 'DETAILED_MIGRATION.md' \
+        | grep -v 'BRANCH_COMPARISON.md' | grep -v 'WORK_LOG.md' | grep -v 'API Reference.md'
     done
 ```
 
@@ -142,7 +144,7 @@ git diff --name-only --diff-filter=D "$(git describe --tags --abbrev=0)"..HEAD -
 
 ### ⚠️ L2 文档是重灾区，不要只扫 L1
 
-第一轮审计只扫了 `AGENTS.md` 和部分 L2，结果漏掉 **70 处**——发布时才发现这些 L2 文档还在教人 `import com.i.miniread.eink.EInkConfig`（一个已删除的类，照抄直接编译失败）：
+第一轮审计只扫了 `AGENTS.md` 和部分 L2，结果漏掉 **70 处**——发布时才发现这些 L2 文档还在教人 `import com.i.miniread.eink.EInkConfig`（一个已删除的类，照抄直接编译失败）。下表是当时的历史残留分布（相关文档已在 2026-12-23 文档重构中重写，发布时仍须按当前文件逐项复核）：
 
 | 文档 | 残留处数 |
 |---|---|
@@ -156,14 +158,14 @@ git diff --name-only --diff-filter=D "$(git describe --tags --abbrev=0)"..HEAD -
 **判断哪些该改**：
 
 - **L1 + L2 当前状态类** → 必须改。特别是含 `import` / 代码示例 / 目录树的，照抄会出错
-- **L3 历史存档**（`doc/archive/`、`MIGRATION_GUIDE.md`、`DETAILED_MIGRATION.md`、`BRANCH_COMPARISON.md`、`WORK_LOG.md`）→ **不改**。它们记录“当时是什么样”，改了才是伪造历史
+- **L3 历史存档**（`doc/archive/`、`MIGRATION_GUIDE.md`、`DETAILED_MIGRATION.md`、`BRANCH_COMPARISON.md`、`WORK_LOG.md`）→ **历史正文与旧配置事实不改**；仅允许补/统一只读横幅、修断链、登记入口（改正文才是伪造历史）
 - **L2 里明确标注为「历史 / 已完成」的段落** → 不改，但确认段落内已说明
 
 拿不准时看该文档顶部有没有状态横幅（L2 要求标快照日期与状态）。没有横幅又描述“现在是 X”的，就是要改的。
 
 ### 检查器为什么只报 WARN 不报 FAIL
 
-“文档提了已删除的名字”不一定错——AGENTS.md §7 用 `~~删除线~~ + ✅ 已删除` 的方式**故意**保留这个名字，那是正确做法。所以这一项是 WARN，交给人判断是「正确标注的删除」还是「忘记改的残留」。
+“文档提了已删除的名字”不一定错——`TECH_DEBT.md` §5 删除区与 AGENTS.md §7 现行禁区表分工后，当前文档仍可能提及已删除名字（如说明「已删除、勿重建」或登记恢复步骤）。所以这一项是 WARN，交给人判断是「正确标注的删除」还是「忘记改的残留」。
 
 判据：那句话是在**描述它现在存在**（错），还是在**说明它已被删除**（对）。
 
@@ -229,7 +231,7 @@ git diff --name-only --diff-filter=D "$(git describe --tags --abbrev=0)"..HEAD -
 ```bash
 # 版本号真的进包了吗
 aapt2 dump badging app/build/outputs/apk/standard/release/app-standard-release.apk | head -1
-# → versionCode='140' versionName='1.4.0'
+# → versionCode='141' versionName='1.4.1'
 
 # 单测
 # 读 app/build/test-results/**/*.xml，累加 testsuite.tests / failures / errors
@@ -259,13 +261,13 @@ main → 旧提交
   └─ 新提交（悬空在 main 之上）
 ```
 
-写法：
+写法（**这是 `AGENTS.md`「凡 git 写操作先 `git switch main`」的唯一例外**：jj 刚改写 `@`、main 尚未前进时，必须先用 jj 把 main 前移）：
 
 ```bash
 jj bookmark set main -r <新提交的 change-id 或 commit-id>
 ```
 
-### 不要先 `git switch main`
+### 此时不要先 `git switch main`
 
 `git switch main` 在 jj 改写 `@` 之后会把 jj 的工作副本**重置回 main 指向的旧提交**。本次发布就因此让 11 个提交看起来"消失了"（它们仍在 jj 历史里，只是 `@` 不在那儿了）。
 
@@ -278,7 +280,7 @@ jj bookmark set main -r <新提交的 change-id 或 commit-id>
 ```bash
 git switch main          # 此时 main 已指向新提交，switch 是安全的
 git log --oneline -1 main # 确认版本号提交在 HEAD
-git push origin main
+git push origin main     # 🚫 需用户明确授权
 ```
 
 推送前**再核一次磁盘上的版本号**，不要凭记忆：
@@ -292,13 +294,13 @@ grep -n 'appVersion' app/build.gradle.kts
 ## 9. 打 tag（git 独占）
 
 ```bash
-git tag -a vX.Y.Z -m "MiniRead vX.Y.Z
+git tag -a vX.Y.Z -m "MiniRead vX.Y.Z   # 🚫 打 tag 需用户明确授权
 
 <三到五行要点，会进 GitHub 注记>"
 git cat-file -t vX.Y.Z    # 必须是 "tag"，不是 "commit"
 ```
 
-必须是**附注 tag**（`-a`），与 `v1.0.0`~`v1.4.0` 保持一致。轻量 tag 会被 `git cat-file -t` 显示为 `commit`。
+必须是**附注 tag**（`-a`）；`v1.0.0` 起至当前 `v1.4.1` 均为附注 tag。轻量 tag 会被 `git cat-file -t` 显示为 `commit`。
 
 **禁止用 `jj tag set`**——它只能产轻量 tag，会把附注降级。
 
@@ -307,10 +309,18 @@ git cat-file -t vX.Y.Z    # 必须是 "tag"，不是 "commit"
 ## 10. 推送 tag，触发 CI
 
 ```bash
-git push origin vX.Y.Z
+git push origin vX.Y.Z   # 🚫 需用户明确授权；推送即创建 GitHub Release
 ```
 
-`.github/workflows/release.yml` 在 `v*` tag 上触发，只读 `github.ref_name`（不依赖附注）。
+`.github/workflows/release.yml` **仅在 `v*` tag 上触发**，只读 `github.ref_name`（不依赖附注内容）。真实流程：
+
+1. Checkout + JDK 17 + Gradle + `android-actions/setup-android@v4`（v2 会因 Google 移除 `tools` 包失败）。
+2. 解码 `KEYSTORE_BASE64` 到 `$RUNNER_TEMP/my-release-key.jks`，写入 `KEYSTORE_FILE` 到 `$GITHUB_ENV`。
+3. 双 flavor 单测：`testStandardDebugUnitTest testEinkDebugUnitTest`。
+4. 分别构建 `assembleStandardRelease`、`assembleEinkRelease`（注入 `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD` / `KEYSTORE_FILE`）。
+5. `Verify release signing`：对每个 APK 跑 `zipalign -c -p 4`、`apksigner verify --print-certs`，拒绝 Android Debug 证书，要求证书 SHA-256 与解码出的 keystore 一致；失败即中断，不发布。
+6. 重命名为 `MiniRead-standard-${{ github.ref_name }}.apk` / `MiniRead-eink-${{ github.ref_name }}.apk`。
+7. `softprops/action-gh-release@v2` 发布 GitHub Release 并上传两个 APK。
 
 监控：
 
@@ -327,14 +337,14 @@ gh run watch <run-id> --repo BonexP/miniread --exit-status
 gh release view vX.Y.Z --repo BonexP/miniread --json tagName,url,assets
 ```
 
-预期两个资产，各约 5.78MB（v1.4.0 基线）：
+预期两个资产，各约 5.78MB（v1.4.1 实测：6,061,412 / 6,064,136 bytes）：
 
 ```
 MiniRead-standard-vX.Y.Z.apk    5.78 MB
 MiniRead-eink-vX.Y.Z.apk        5.78 MB
 ```
 
-`release.yml` 里有一道 `Verify release signing` 步骤，会**在签名是 Android Debug 时直接 fail the build**。它通过 = 真实 release keystore 签名。本地构建回退 debug 签名是预期的（本地无 keystore），但 CI 上发生就是故障。
+`release.yml` 的 `Verify release signing` 步骤会**在签名是 Android Debug 或证书 SHA-256 不匹配时直接 fail the build**。它通过 = 真实 release keystore 签名。本地构建回退 debug 签名是预期的（本地无 keystore），仅用于回归，但 CI 上发生就是故障。
 
 ---
 
@@ -342,10 +352,11 @@ MiniRead-eink-vX.Y.Z.apk        5.78 MB
 
 跑 `scripts/check-release.sh`（Linux/macOS/Git Bash）或 `scripts/check-release.ps1`（Windows PowerShell）。两者逻辑等价，输出应当一致。它们只读，核对：
 
-- 5 处文档版本口径与 `app/build.gradle.kts` 一致（AGENTS.md 里有两处，必须都在）
+- 5 个文档镜像与 `app/build.gradle.kts` 的唯一真源一致（AGENTS.md 里有两处，必须都在）
 - 无上一版「`X.Y.Z / NNN`」成对口径残留（**裸版本号不算残留**——文档里大量用它做历史叙述，如「与 `v1.0.0`~`v1.3.1` 一致」「v1.3.1 起改为 4/6dp」）
 - `CHANGELOG.md` 有对应版本段、`[Unreleased]` 为空、链接定义存在
-- `AGENTS.md` 的测试例数与 `app/src/test/` 实际 `@Test` 数一致
+- `AGENTS.md` 的测试例数与 `app/src/test/` 实际 `@Test` 数一致（当前值以真源为准）
+- 反向检查「上一个 release tag..HEAD 之间被删的 `.kt` 文件是否仍被当前文档当它存在」（WARN，人工判定「已标注删除」还是「残留」）
 - 工作区干净
 
 ```bash
@@ -379,6 +390,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .agents/skills/miniread-rele
 | **推送 / 打 tag / 建 Release** | 公开不可逆，每次都要用户明确说"可以推"。不要因为"上次也推了"就默认授权 |
 | **版本号唯一来源** | 只在 `app/build.gradle.kts`。禁止 flavor 或 release 加 `versionNameSuffix`（仅 debug 允许 `-debug`） |
 | **tag 归 git** | 禁止 `jj tag set`、避免 `jj git push --all`（会把历史 `tracked=false` 的 tag 纳入） |
+| **正式发布签名** | 必须走 CI secrets + `Verify release signing`；本地回退 debug 签名的 release 包不得分发 |
 | **`working-copy.eol-conversion = "input-output"`** | 仓库级配置，缺失时 `jj st` 会把 115 个文件全判为已修改 |
 | **`clean` 再测体积** | 改过 assets 就必须 clean，否则读数不可信 |
 | **不用 PowerShell 的 ANSI 路径改中文文档** | 见 §2 |
@@ -394,10 +406,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .agents/skills/miniread-rele
 - [ ] `app/build.gradle.kts` 两行已改
 - [ ] **文档内容同步**：按 §2.5 的表格逐项过，特别是删代码/删文件/改红线
 - [ ] **反向检查**：`check-release` 的「已删除但文档仍当它存在」这项是 PASS 或已逐个确认
-- [ ] **L2 文档也扫过**（DEVICE_COMPATIBILITY / QUICK_REFERENCE / BUILD_FLAVORS_GUIDE / TECHNICAL_SUMMARY / CHECKLIST / QUICK_START）
+- [ ] **L2 文档也扫过**（QUICK_START / BUILD_FLAVORS_GUIDE / BUILD_GUIDE / QUICK_BUILD_REFERENCE / CHECKLIST / TECHNICAL_SUMMARY / UI_DIFFERENCES / DEVICE_COMPATIBILITY 等当前状态类文档）
 - [ ] 代码示例里没有 `import` 已删除的类
-- [ ] L3 历史存档**没动**（改了才是伪造历史）
-- [ ] README / AGENTS（×2）/ doc/README / BUILD_FLAVORS_GUIDE 五处版本号已同步
+- [ ] L3 历史存档仅补/统一只读横幅、修断链或登记入口，**历史正文与旧配置事实未改**
+- [ ] README / AGENTS（×2）/ doc/README / BUILD_FLAVORS_GUIDE 五个文档镜像已同步
 - [ ] `git diff --stat` 行数正常（不是成百上千）
 - [ ] CHANGELOG 新版段已写、`[Unreleased]` 已清空、链接定义已补
 - [ ] RELEASE_NOTES 已整份重写
@@ -405,9 +417,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .agents/skills/miniread-rele
 - [ ] 双 flavor 单测全绿
 - [ ] `aapt2 dump badging` 确认版号进包
 - [ ] `jj commit`
-- [ ] **`jj bookmark set main -r <commit>`**
-- [ ] `git switch main` → 确认 HEAD → `git push origin main`
-- [ ] `git tag -a` + `git cat-file -t` 确认是 `tag`
-- [ ] `git push origin vX.Y.Z`
-- [ ] CI 绿灯，signing 校验通过
+- [ ] **`jj bookmark set main -r <commit>`**（jj 改写 `@` 后、git 写操作前的唯一例外）
+- [ ] `git switch main` → 确认 HEAD 指向新提交 → 授权后 `git push origin main`
+- [ ] 授权后 `git tag -a` + `git cat-file -t` 确认是 `tag`
+- [ ] 授权后 `git push origin vX.Y.Z`
+- [ ] CI 绿灯，`Verify release signing` 通过（zipalign / apksigner / SHA-256）
 - [ ] `gh release view` 确认两个 APK 都在

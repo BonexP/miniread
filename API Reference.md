@@ -1,4 +1,4 @@
-> **外部资料**（Miniflux 上游 API 文档快照，非本项目实现，2026-11-13 标注）。本项目的网络接口与数据类以 `app/src/main/java/com/i/miniread/network/MinifluxApi.kt` 为准；AI 开发指令见 [AGENTS.md](AGENTS.md)，文档分层见 [doc/README.md](doc/README.md)。
+> **外部资料 · 只读 · 可能过期**（Miniflux 上游 API 文档快照，2026-11-13 标注，未随本项目维护）。**这不是 MiniRead 的接口实现，也不描述本项目实际调用的接口**；本项目网络接口与数据类的唯一真源是 `app/src/main/java/com/i/miniread/network/MinifluxApi.kt`。唯一权威开发指令见 [AGENTS.md](AGENTS.md)，文档地图见 [doc/README.md](doc/README.md)。
 
 [Home](https://miniflux.app/index.html) > [Documentation](https://miniflux.app/docs/index.html)
 

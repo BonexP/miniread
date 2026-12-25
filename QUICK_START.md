@@ -1,173 +1,51 @@
-# 🚀 快速开始指南
+# 快速开始
 
-> **L2 参考**（入门速览，2026-11-13 标注）。命令以 L1 的 [doc/QUICK_BUILD_REFERENCE.md](doc/QUICK_BUILD_REFERENCE.md) 为准；全部硬约束见 [AGENTS.md](AGENTS.md)（唯一权威）。
+> **L2 入门速览**。版本与命令的真源分别是 [app/build.gradle.kts](app/build.gradle.kts) 与 [doc/QUICK_BUILD_REFERENCE.md](doc/QUICK_BUILD_REFERENCE.md)；硬约束见 [AGENTS.md](AGENTS.md)。
 
-**仅需 5 分钟，立即开始使用 Build Flavors！**
+## 1. 环境与打开项目
 
-## 📱 你现在有什么？
+- Android Studio（JDK 17）+ Android SDK 34；Gradle wrapper 8.6 随仓库提供，无需全局安装 Gradle。
+- 克隆后直接用 Android Studio 打开根目录，等待 Gradle Sync 完成。
+- Windows 命令行用 `gradlew.bat`，Git Bash / Linux / macOS 用 `./gradlew`。
 
-MiniRead 项目现在支持 **两个产品版本**：
+## 2. 选变体并跑起来
 
-| 版本 | 用途 | 特点 |
-|------|------|------|
-| 🎨 **Standard** | 普通手机/平板 | 彩色UI、流畅动画 |
-| 📖 **E-Ink** | 电子墨水屏设备 | 黑白优化、无动画 |
+在 Android Studio 的 **Build Variants** 面板选择 `standardDebug`（常规设备）或 `einkDebug`（墨水屏），点 Run 安装到设备/模拟器。
 
-## ⚡ 快速操作
-
-### 1️⃣ 切换版本（Android Studio）
-
-```
-View → Tool Windows → Build Variants
-选择：standardDebug 或 einkDebug
-```
-
-### 2️⃣ 构建特定版本
+命令行等价操作：
 
 ```bash
-# 标准版
-./gradlew assembleStandardDebug
-
-# E-Ink 版
-./gradlew assembleEinkDebug
+./gradlew installStandardDebug
+./gradlew installEinkDebug
 ```
 
-### 3️⃣ 在代码中判断版本
+两个变体 applicationId 分别是 `com.i.miniread` 与 `com.i.miniread.eink`，可同机共存。
 
-```kotlin
-import com.i.miniread.BuildConfig
+## 3. 首次使用
 
-if (BuildConfig.IS_EINK) {
-    // E-Ink 版本的代码
-} else {
-    // 标准版的代码
-}
+应用首次启动输入 Miniflux 服务器地址与 API Token 即可登录；地址缺少 `https://` 或结尾 `/` 会自动补全，子路径原样保留。token 加密存储，后续启动自动登录。更多功能见 [README.md](README.md)。
+
+## 4. 改代码后的最短验证
+
+```bash
+./gradlew assembleStandardDebug assembleEinkDebug
+./gradlew testStandardDebugUnitTest testEinkDebugUnitTest
 ```
 
-## 📝 两个核心机制
+纯 JVM 单测位于 `app/src/test/`（当前用例数以 `AGENTS.md` §0.2 为准）；仪器 UI 冒烟测试位于 `app/src/androidTest/`（当前用例范围见 `AGENTS.md` §0.2，命令见 [doc/BUILD_GUIDE.md](doc/BUILD_GUIDE.md)）。
 
-> ⚠️ **2026-12-01 更新**：此前的 `EInkConfig` / `EInkUtils` / `EInkOptimized` 三个类
-> **已从仓库删除**（issue #32，全仓零引用）。本项目的 flavor 差异只有**两条真实机制**，
-> 见下。若你在旧文档或教程里看到 `import com.i.miniread.eink.EInkConfig`，
-> 那是过期写法，照抄会编译失败。
+## 5. 双 flavor 开发只记两条
 
-### 1. BuildConfig.IS_EINK — 运行期判定
+1. 共享代码放 `app/src/main/`；`standard` / `eink` source set 目前只有 `res/`，没有 flavor 专属 Kotlin。
+2. 运行期差异用 `BuildConfig.IS_EINK` 条件参数（主题分派在 `ui/theme/Theme.kt`）；应用名由 Gradle `resValue("string", "app_name", ...)` 生成，不要写进 `strings.xml`。
 
-```kotlin
-import com.i.miniread.BuildConfig
+完整机制与示例入口见 [doc/BUILD_FLAVORS_GUIDE.md](doc/BUILD_FLAVORS_GUIDE.md)。
 
-println("版本: ${BuildConfig.FLAVOR_TYPE}")   // "standard" / "eink"
-println("是否 E-Ink: ${BuildConfig.IS_EINK}") // true / false
-```
+## 下一步
 
-这是**唯一**的运行期 flavor 判据。E-Ink 样式全部走 `val eink = BuildConfig.IS_EINK`
-条件参数，例如阅读页底栏：
-
-```kotlin
-BottomAppBar(
-    modifier = if (BuildConfig.IS_EINK) Modifier.height(48.dp) else Modifier,
-    containerColor = if (BuildConfig.IS_EINK) Color.White else MaterialTheme.colorScheme.surface,
-    tonalElevation = if (BuildConfig.IS_EINK) 0.dp else BottomAppBarDefaults.ContainerElevation
-)
-```
-
-### 2. 编译期同名文件替换 — 资源差异
-
-flavor 专属的字符串与颜色放各自 source set，同名资源按 flavor 自动替换：
-
-```
-app/src/standard/res/values/strings.xml
-app/src/eink/res/values/strings.xml
-```
-
-不用写任何 `if`，AAPT 在打包时按 flavor 选一份。
-
-## 🎨 典型使用场景
-
-### 场景 1：自适应动画
-
-```kotlin
-AnimatedVisibility(
-    visible = isVisible,
-    enter = if (BuildConfig.IS_EINK) {
-        EnterTransition.None  // E-Ink: 无动画（残影）
-    } else {
-        fadeIn()              // 标准版: 淡入
-    }
-) {
-    // 你的内容
-}
-```
-
-### 场景 2：自适应颜色
-
-```kotlin
-// E-Ink 恒用 EInkLightColorScheme，standard 走 M3 主题色 —— 这个分派在 Theme.kt 里，
-// 业务代码直接用 MaterialTheme.colorScheme，不需要自己判 flavor。
-Text(
-    text = "Hello",
-    color = if (BuildConfig.IS_EINK) Color.Black else MaterialTheme.colorScheme.onSurface
-)
-```
-
-### 场景 3：E-Ink 造型参数
-
-```kotlin
-// 纯黑白 + 直角 + 2dp 框，是 E-Ink 的固定配方（AGENTS.md §8 坑 17/18）
-val eink = BuildConfig.IS_EINK
-Surface(
-    shape = if (eink) RectangleShape else RoundedCornerShape(8.dp),
-    color = if (eink) Color.White else MaterialTheme.colorScheme.surface,
-    border = if (eink) BorderStroke(2.dp, Color.Black) else null
-)
-```
-
-## 📂 文件放在哪里？
-
-```
-app/src/
-├── main/           ← 🎯 大部分代码放这里
-├── standard/       ← 仅标准版专属代码
-└── eink/          ← 仅E-Ink版专属代码
-```
-
-**规则**：能共享就共享，必须分开才分开！
-
-## 🔍 查看完整示例
-
-`FlavorUsageExample.kt` 已于 2026-11-30 删除（它演示的 `EInkConfig` 等 API 已不存在）。
-真实范例看这两处：
-
-- **运行期分支**：`ui/ArticleDetailScreen.kt` 的 `ArticleActionsBar`（standard 6 键 / E-Ink 7 键）
-- **资源差异**：`app/src/{standard,eink}/res/values/`
-
-## 📚 需要更多帮助？
-
-| 需求 | 查看文档 |
-|------|---------|
-| 📖 完整教程 | [BUILD_FLAVORS_GUIDE.md](./doc/BUILD_FLAVORS_GUIDE.md) |
-| ⚡ 命令速查 | [QUICK_REFERENCE.md](./doc/QUICK_REFERENCE.md) |
-| 🔄 代码迁移（历史） | [MIGRATION_GUIDE.md](./doc/MIGRATION_GUIDE.md) |
-| ✅ 质量检查 | [CHECKLIST.md](./doc/CHECKLIST.md) |
-
-## 💡 记住这三点
-
-1. **✨ 共享优先**：新代码先放 `main/`，必要时才分开
-2. **🎨 别硬编码配色**：用 `BuildConfig.IS_EINK` 条件参数 + `MaterialTheme.colorScheme`，
-   纯黑白造型见 `AGENTS.md` §8 坑 17/18
-3. **🧪 都要测试**：两个版本都要测试！
-
-## 🚦 你准备好了！
-
-现在你可以：
-- ✅ 切换和构建不同版本
-- ✅ 在代码中判断当前版本
-- ✅ 按 `BuildConfig.IS_EINK` 写 E-Ink 分支
-- ✅ 知道去哪里查详细文档
-
-**开始编码吧！** 🎉
-
----
-
-**提示**：把这个文件加入书签，随时查看！
-
+| 想做什么 | 看哪里 |
+| --- | --- |
+| 查构建/测试/CI 命令 | [doc/QUICK_BUILD_REFERENCE.md](doc/QUICK_BUILD_REFERENCE.md) |
+| 看签名、CI 流程与排障 | [doc/BUILD_GUIDE.md](doc/BUILD_GUIDE.md) |
+| 提 PR 前自查 | [doc/CHECKLIST.md](doc/CHECKLIST.md) |
+| 发新版本 | [.agents/skills/miniread-release/SKILL.md](.agents/skills/miniread-release/SKILL.md) |
