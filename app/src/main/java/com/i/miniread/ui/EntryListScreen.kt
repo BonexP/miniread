@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material3.Card
@@ -80,11 +80,18 @@ fun EntryListScreen(
         }
     } else {
         LazyColumn(modifier = Modifier.padding(16.dp)) {
-            items(entries) { entry ->
+            itemsIndexed(entries) { index, entry ->
                 EntryItem(viewModel, entry, onClick = {
                     navController.navigate("articleDetail?entryId=${entry.id}")
 
                 })
+                // 末项触底加载下一页；满页倍数才触发，
+                // 避免首屏或短末页多发一次空 offset 请求。
+                if (index == entries.lastIndex && entries.size % MinifluxViewModel.PAGE_SIZE == 0) {
+                    LaunchedEffect(entries.size) {
+                        viewModel.loadMoreEntries()
+                    }
+                }
             }
         }
     }

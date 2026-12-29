@@ -50,7 +50,9 @@ interface MinifluxApi {
         @Path("feedId") feedId: Int,
         @Query("status") status: String?,
         @Query("order") order: String,
-        @Query("direction") direction: String?
+        @Query("direction") direction: String?,
+        @Query("limit") limit: Int? = null,
+        @Query("offset") offset: Int? = null,
     ): EntriesResponse
 
     @GET("v1/feeds/counters")
@@ -93,6 +95,8 @@ interface MinifluxApi {
         @Query("status") status: String? = "unread",
         @Query("category_id") categoryId: Int? = null,
         @Query("direction") direction: String? = "desc",
+        @Query("limit") limit: Int? = null,
+        @Query("offset") offset: Int? = null,
     ): EntriesResponse
 
 
@@ -102,6 +106,8 @@ interface MinifluxApi {
         @Query("status") status: String? = "unread",
         @Query("direction") direction: String? = "desc",
         @Query("published_after") published_after: Long? = System.currentTimeMillis() / 1000 - 86400,
+        @Query("limit") limit: Int? = null,
+        @Query("offset") offset: Int? = null,
     ): EntriesResponse
 
     @PUT("v1/entries/{entryId}/bookmark")
