@@ -54,6 +54,11 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
     // 每次真实列表请求自增；响应回来时令牌不是最新值即视为过期并整份丢弃。
     private var entriesRequestSeq = 0L
 
+    // 当前列表查询条件（供 loadMoreEntries 复用）与分页状态，仅主线程读写
+    private var currentListQuery: (suspend (String, Int, Int) -> List<Entry>)? = null
+    private var hasMorePages = true
+    private var isLoadingMore = false
+
     // ===== 阅读进度（entryId -> 滚动快照）=====
     // 刻意使用普通 LinkedHashMap 而非 Compose 可观察容器：滚动是高频事件，
     // 可观察容器每帧 put 都会触发 ArticleDetailScreen 重组（连带 ArticleActionsBar
@@ -81,6 +86,17 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
     companion object {
         /** 内存中最多保留多少篇文章的阅读位置，超出按 LRU 淘汰。 */
         private const val MAX_TRACKED_READING_POSITIONS = 50
+        const val PAGE_SIZE = 50
+    }
+
+    /**
+     * 零 RTT 打开文章：列表 Entry 已含完整 content 时先展示缓存，再后台刷新。
+     * 缓存已显示时即使刷新失败也不会闪错误页（ArticleDetailScreen 仅在 selectedEntry 不匹配时显示错误）。
+     */
+    fun openEntry(entryId: Int) {
+        currentEntryList.firstOrNull { it.id == entryId && !it.content.isNullOrBlank() }
+            ?.let { _selectedEntry.postValue(it) }
+        loadEntryById(entryId)
     }
 
     fun loadEntryById(entryId: Int) {
@@ -165,8 +181,14 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                         "Toggle marked successfully: ${response.isSuccessful} "
                     )
                     if (response.isSuccessful) {
-                        // Trigger reloading the entry to reflect the new state
-                        loadEntryById(entryId)
+                        _selectedEntry.value?.let { current ->
+                            if (current.id == entryId) _selectedEntry.postValue(current.copy(starred = b))
+                        }
+                        val index = currentEntryList.indexOfFirst { it.id == entryId }
+                        if (index >= 0) {
+                            currentEntryList[index] = currentEntryList[index].copy(starred = b)
+                            _entries.postValue(currentEntryList.toList())
+                        }
                     }
                 } catch (e: Exception) {
                     Log.e("MinifluxViewModel", "Error mark entry", e)
@@ -221,15 +243,22 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                 "MinifluxViewModel",
                 "Fetching entries, status: $status, categoryId: $categoryId"
             )
+            val query: suspend (String, Int, Int) -> List<Entry> = { t, limit, offset ->
+                RetrofitInstance.api.getEntries(
+                    t, status, categoryId, limit = limit, offset = offset
+                ).entries
+            }
+            currentListQuery = query
             val requestId = ++entriesRequestSeq
+            hasMorePages = true
             viewModelScope.launch {
                 try {
-                    val response = RetrofitInstance.api.getEntries(token, status, categoryId)
+                    val entries = query(token, PAGE_SIZE, 0)
                     Log.d(
                         "MinifluxViewModel",
-                        "Entries fetched successfully: ${response.entries.size} items"
+                        "Entries fetched successfully: ${entries.size} items"
                     )
-                    applyEntriesResult(requestId, response.entries)
+                    applyEntriesResult(requestId, entries)
                 } catch (e: Exception) {
                     Log.d("MinifluxViewModel", "Response: ")
                     Log.e("MinifluxViewModel", "Error fetching entries", e)
@@ -250,22 +279,23 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                 "MinifluxViewModel",
                 "Fetching entries, status: $status"
             )
+            val query: suspend (String, Int, Int) -> List<Entry> = { t, limit, offset ->
+                RetrofitInstance.api.getFeedEntries(
+                    t, feedId, status, order, direction, limit = limit, offset = offset
+                ).entries
+            }
+            currentListQuery = query
             val requestId = ++entriesRequestSeq
+            hasMorePages = true
             viewModelScope.launch {
                 try {
-                    val response = RetrofitInstance.api.getFeedEntries(
-                        token,
-                        feedId,
-                        status,
-                        order,
-                        direction
-                    )
+                    val entries = query(token, PAGE_SIZE, 0)
 //                    Log.d("MinifluxViewModel", "Response: $response")
                     Log.d(
                         "MinifluxViewModel",
-                        "Entries fetched successfully: ${response.entries.size} items"
+                        "Entries fetched successfully: ${entries.size} items"
                     )
-                    applyEntriesResult(requestId, response.entries)
+                    applyEntriesResult(requestId, entries)
                 } catch (e: Exception) {
                     Log.d("MinifluxViewModel", "Response: ")
                     Log.e("MinifluxViewModel", "Error fetching entries", e)
@@ -334,19 +364,26 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                 "MinifluxViewModel",
                 "Fetching today's entries, status: $status"
             )
+            val publishedAfter = TimeWindow.publishedAfterForLast24h(System.currentTimeMillis())
+            val query: suspend (String, Int, Int) -> List<Entry> = { t, limit, offset ->
+                RetrofitInstance.api.getTodayEntries(
+                    t, status = status, published_after = publishedAfter,
+                    limit = limit, offset = offset
+                ).entries
+            }
+            currentListQuery = query
             val requestId = ++entriesRequestSeq
+            hasMorePages = true
             viewModelScope.launch {
                 try {
-                    val befeore24h = TimeWindow.publishedAfterForLast24h(System.currentTimeMillis())
-                    Log.d("Time", "unixtimestamp before 24h is $befeore24h")
-                    val response =
-                        RetrofitInstance.api.getTodayEntries(token, published_after = befeore24h)
+                    Log.d("Time", "unixtimestamp before 24h is $publishedAfter")
+                    val entries = query(token, PAGE_SIZE, 0)
 //                    Log.d("MinifluxViewModel", "Response: $response")
                     Log.d(
                         "MinifluxViewModel",
-                        "Entries fetched successfully: ${response.entries.size} items"
+                        "Entries fetched successfully: ${entries.size} items"
                     )
-                    applyEntriesResult(requestId, response.entries)
+                    applyEntriesResult(requestId, entries)
                 } catch (e: Exception) {
                     Log.d("MinifluxViewModel", "Response: ")
                     Log.e("MinifluxViewModel", "Error fetching entries", e)
@@ -354,6 +391,36 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
                 }
             }
         } ?: Log.d("MinifluxViewModel", "No auth token available, cannot fetch entries")
+    }
+
+    /** 列表触底加载下一页：复用当前查询条件，绝不清理既有列表；失败仅保留现有条目。 */
+    fun loadMoreEntries() {
+        val token = _authToken.value ?: return
+        val query = currentListQuery ?: return
+        if (isLoadingMore || !hasMorePages) return
+        val listSeq = entriesRequestSeq
+        val offset = currentEntryList.size
+        isLoadingMore = true
+        viewModelScope.launch {
+            try {
+                val entries = query(token, PAGE_SIZE, offset)
+                if (listSeq != entriesRequestSeq) {
+                    Log.d("MinifluxViewModel", "Dropping stale loadMore response: listSeq=$listSeq")
+                    return@launch
+                }
+                if (entries.size < PAGE_SIZE) hasMorePages = false
+                val existingIds = currentEntryList.mapTo(HashSet()) { it.id }
+                val newEntries = entries.filter { it.id !in existingIds }
+                if (newEntries.isNotEmpty()) {
+                    currentEntryList.addAll(newEntries)
+                    _entries.postValue(currentEntryList.toList())
+                }
+            } catch (e: Exception) {
+                Log.e("MinifluxViewModel", "Error loading more entries", e)
+            } finally {
+                isLoadingMore = false
+            }
+        }
     }
 
     fun markCategoryAsRead(id: Int) {
@@ -515,9 +582,11 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
         return when {
             currentIndex == -1 -> null
             currentIndex > 0 -> {
-                val prevId = currentEntryList[currentIndex - 1].id
-                Log.d("Navigation", "Returning prevId: $prevId")
-                prevId}
+                val target = currentEntryList[currentIndex - 1]
+                if (!target.content.isNullOrBlank()) _selectedEntry.postValue(target)
+                Log.d("Navigation", "Returning prevId: ${target.id}")
+                target.id
+            }
             else -> null
         }.also {
             if (it == null) Log.w("Navigation", "Invalid previous entry")
@@ -538,9 +607,10 @@ class MinifluxViewModel(application: Application) : AndroidViewModel(application
         return when {
             currentIndex == -1 -> null
             currentIndex < currentEntryList.lastIndex -> {
-                val nextId = currentEntryList[currentIndex + 1].id
-                Log.d("Navigation", "Returning nextId: $nextId")
-                nextId
+                val target = currentEntryList[currentIndex + 1]
+                if (!target.content.isNullOrBlank()) _selectedEntry.postValue(target)
+                Log.d("Navigation", "Returning nextId: ${target.id}")
+                target.id
             }
             else -> null
         }.also { if (it == null) Log.w("Navigation", "Invalid next entry") }

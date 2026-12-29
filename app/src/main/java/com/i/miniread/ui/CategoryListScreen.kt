@@ -54,7 +54,6 @@ fun CategoryListScreen(
                 category = category,
                 unreadCount = unreadCounts[category.id]?:0,
                 onClick = {
-                    viewModel.fetchEntries(categoryId = category.id, status = "unread")
                     onCategorySelected(category.id) // Navigate to EntryListScreen
                 },
                 onMarkAsRead = { viewModel.markCategoryAsRead(category.id) },

@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,7 +49,7 @@ fun TodayEntryListScreen(
         }
     } else {
         LazyColumn(modifier = Modifier.padding(16.dp)) {
-            items(todayEntries) { entry ->
+            itemsIndexed(todayEntries) { index, entry ->
                 EntryItem(
                     viewModel, entry,
                     onClick = {
@@ -57,6 +57,12 @@ fun TodayEntryListScreen(
                     },
 
                     )
+                // 与 EntryListScreen 一致：满页倍数才在末项触底加载，避免首屏/同一 offset 重复触发。
+                if (index == todayEntries.lastIndex && todayEntries.size % MinifluxViewModel.PAGE_SIZE == 0) {
+                    LaunchedEffect(todayEntries.size) {
+                        viewModel.loadMoreEntries()
+                    }
+                }
             }
         }
     }
