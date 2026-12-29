@@ -88,4 +88,23 @@ class ReadingPositionPolicyTest {
             )
         )
     }
+
+    // ===== isShortArticle =====
+
+    @Test
+    fun shortArticleFillsNoScreen() {
+        assertTrue(ReadingPositionPolicy.isShortArticle(snap(0, content = 1200, viewport = 2000)))
+        assertTrue(ReadingPositionPolicy.isShortArticle(snap(0, content = 2000, viewport = 2000)))
+    }
+
+    @Test
+    fun longArticleIsNotShort() {
+        assertFalse(ReadingPositionPolicy.isShortArticle(snap(0, content = 5000, viewport = 2000)))
+    }
+
+    @Test
+    fun zeroHeightIsNotShort() {
+        assertFalse(ReadingPositionPolicy.isShortArticle(snap(0, content = 0, viewport = 2000)))
+        assertFalse(ReadingPositionPolicy.isShortArticle(snap(0, content = 5000, viewport = 0)))
+    }
 }

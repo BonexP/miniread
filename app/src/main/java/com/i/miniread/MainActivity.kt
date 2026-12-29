@@ -73,7 +73,9 @@ import com.i.miniread.util.DataStoreManager
 import com.i.miniread.util.InterceptionRuntime
 import com.i.miniread.util.ServerUrl
 import com.i.miniread.viewmodel.MinifluxViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MinifluxViewModel by viewModels()
@@ -185,44 +187,42 @@ fun MainContent(viewModel: MinifluxViewModel) {
     // 启动时唯一一次读取本地存储并初始化 Retrofit（onCreate 不再并行做同样的事，
     // 避免双重初始化竞态；本 Effect 取代了原先的组合体每帧 RetrofitInstance.initialize）。
     LaunchedEffect(Unit) {
-        var loggedIn = false
         try {
-            val savedBaseUrl = DataStoreManager.getBaseUrl()
-            val savedToken = DataStoreManager.getApiToken()
-            val normalized = ServerUrl.normalize(savedBaseUrl)
-            if (normalized != null) {
+            // 本地 IO 顺序执行：getBaseUrl → getApiToken → normalize/migrate/initialize →
+            // InterceptionRuntime.load()，SecureTokenStore 首次 MasterKey /
+            // EncryptedSharedPreferences 初始化随之离开主线程，避免与迁移写回竞争。
+            // 本地 IO（含拦截快照）完成后回 Main 发首屏请求，已登录首帧即能看到
+            // 规范化后的 baseUrl 与完整配置快照。
+            val token = withContext(Dispatchers.IO) {
+                val savedBaseUrl = DataStoreManager.getBaseUrl()
+                val savedToken = DataStoreManager.getApiToken()
+                val normalized = ServerUrl.normalize(savedBaseUrl)
                 // 迁移：旧版本可能存了未规范化（无尾斜杠等）的地址，写回规范化值
-                if (normalized != savedBaseUrl) {
+                if (normalized != null && normalized != savedBaseUrl) {
                     runCatching { DataStoreManager.setBaseUrl(normalized) }
                         .onFailure { Log.e("MainActivity", "Failed to migrate saved base URL", it) }
                 }
-                val initResult = runCatching { RetrofitInstance.initialize(normalized) }
-                if (initResult.isSuccess && savedToken.isNotEmpty()) {
-                    viewModel.setAuthToken(savedToken)
-                    viewModel.fetchFeeds()
-                    viewModel.fetchCategories()
-                    loggedIn = true
-                } else if (initResult.isFailure) {
-                    Log.e(
-                        "MainActivity",
-                        "Error initializing API from saved base URL",
-                        initResult.exceptionOrNull()
-                    )
+                val initOk = normalized != null &&
+                    runCatching { RetrofitInstance.initialize(normalized) }
+                        .onFailure {
+                            Log.e("MainActivity", "Error initializing API from saved base URL", it)
+                        }.isSuccess
+                if (normalized == null && savedBaseUrl.isNotEmpty()) {
+                    Log.w("MainActivity", "Saved base URL is invalid; falling back to login")
                 }
-            } else if (savedBaseUrl.isNotEmpty()) {
-                Log.w("MainActivity", "Saved base URL is invalid; falling back to login")
+                runCatching { InterceptionRuntime.load() }
+                    .onFailure { Log.e("MainActivity", "Error loading interception runtime", it) }
+                if (initOk && savedToken.isNotEmpty()) savedToken else null
             }
+            if (token != null) {
+                viewModel.setAuthToken(token)
+                viewModel.fetchFeeds()
+                viewModel.fetchCategories()
+            }
+            isLoggedIn = token != null
         } catch (e: Exception) {
             Log.e("MainActivity", "Error loading saved credentials", e)
-        }
-        // 初始化定向拦截运行时快照（baseUrl + 4 个 intercept_* key）。
-        // 放在 baseUrl 迁移写回之后、isLoggedIn 翻转之前：拦截判定用的是规范化后的地址，
-        // 且已登录 UI 首帧就能拿到快照（ArticleDetailScreen / 隐藏设置页均观察其 StateFlow）。
-        try {
-            runCatching { InterceptionRuntime.load() }
-                .onFailure { Log.e("MainActivity", "Error loading interception runtime", it) }
-        } finally {
-            isLoggedIn = loggedIn
+            isLoggedIn = false
         }
     }
 
@@ -237,20 +237,23 @@ fun MainContent(viewModel: MinifluxViewModel) {
                     return@launch
                 }
                 // 落盘 + 构建 Retrofit 全部成功后才切换登录态；失败只记日志并留在登录页
-                val result = runCatching {
-                    DataStoreManager.setBaseUrl(normalized)
-                    DataStoreManager.setApiToken(token)
-                    RetrofitInstance.initialize(normalized)
-                    // baseUrl 变更后刷新定向拦截运行时快照
-                    InterceptionRuntime.refreshBaseUrl()
+                // 写盘（含 EncryptedSharedPreferences.commit）与快照刷新全在 IO，完成后回 Main
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        DataStoreManager.setBaseUrl(normalized)
+                        DataStoreManager.setApiToken(token)
+                        RetrofitInstance.initialize(normalized)
+                        // baseUrl 变更后刷新定向拦截运行时快照
+                        InterceptionRuntime.refreshBaseUrl()
+                    }.onFailure {
+                        Log.e("MainActivity", "Login failed: could not persist credentials", it)
+                    }.isSuccess
                 }
-                result.onSuccess {
+                if (ok) {
                     viewModel.setAuthToken(token)
                     viewModel.fetchFeeds()
                     viewModel.fetchCategories()
                     isLoggedIn = true
-                }.onFailure {
-                    Log.e("MainActivity", "Login failed: could not persist credentials", it)
                 }
             }
         }

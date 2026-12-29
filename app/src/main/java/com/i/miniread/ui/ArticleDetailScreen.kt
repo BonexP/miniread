@@ -100,10 +100,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Cache
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONObject
+import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
@@ -131,10 +133,10 @@ fun ArticleDetailScreen(
     val typography by DataStoreManager.getReaderTypographyFlow()
         .collectAsState(initial = ReaderTypography.DEFAULT)
 
-    LaunchedEffect(entryId, selectedEntry?.id) {
-        if (selectedEntry?.id != entryId) {
-            viewModel.loadEntryById(entryId)
-        }
+    // 只以 entryId 为 key：openEntry 会 postValue(selectedEntry)，若把 selectedEntry?.id 放进 key
+    // 会对同一篇文章再跑一次 Effect、发第二次 GET；翻篇时目标已预置，仍需后台刷新，故无条件调用。
+    LaunchedEffect(entryId) {
+        viewModel.openEntry(entryId)
     }
 
     Scaffold(
@@ -548,12 +550,20 @@ private fun EInkActionButton(
     }
 }
 
-// 拦截请求共用单例：复用连接池并设置超时（原实现每次 new OkHttpClient()，无连接池、无超时）
-private val interceptionHttpClient: OkHttpClient by lazy {
-    OkHttpClient.Builder()
+// 拦截请求共用单例：复用连接池与磁盘缓存。缓存按应用 cacheDir 独立目录，OkHttp 原生尊重
+// 上游 no-store / private 等响应头（不额外放宽缓存条件）。
+private var cachedInterceptionHttpClient: OkHttpClient? = null
+
+@Synchronized
+private fun interceptionHttpClient(context: Context): OkHttpClient {
+    cachedInterceptionHttpClient?.let { return it }
+    val cache = Cache(File(context.applicationContext.cacheDir, "webview_intercept_cache"), 15L * 1024 * 1024)
+    return OkHttpClient.Builder()
+        .cache(cache)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
+        .also { cachedInterceptionHttpClient = it }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -649,7 +659,7 @@ fun ArticleWebView(
                 domStorageEnabled = true
                 allowFileAccess = false
                 allowContentAccess = false
-                cacheMode = WebSettings.LOAD_NO_CACHE
+                cacheMode = WebSettings.LOAD_DEFAULT
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 setSupportZoom(false)
@@ -709,7 +719,7 @@ fun ArticleWebView(
                     val shouldIntercept = DomainHelper.isTargetDomain(settings, baseUrl) &&
                         currentFeedId != null && currentFeedId in settings.feedIds
                     return if (shouldIntercept && request != null) {
-                        interceptWebRequest(request, settings.refererRules)
+                        interceptWebRequest(context, request, settings.refererRules)
                     } else {
                         // 不要静默走默认加载：拦截明明配置了却不生效时，这里却没有任何日志，
                         // 排查时只能去翻配置猜测。只在**主文档**打一行，避免子资源刷屏。
@@ -734,26 +744,25 @@ fun ArticleWebView(
                     Log.d("ArticleWebView", "Page finished loading")
                     pageLoadTick += 1 // 驱动阅读位置恢复 Effect（页面加载完成的信号）
 
-                    // 延迟执行，确保资源加载完毕
+                    // 等 500ms 让远程图片/字体完成首帧布局再判短文：首帧 contentHeight 偏小会误标已读。
+                    // 仍用原生高度判定，不恢复 evaluateJavascript 往返。
+                    // normalize.css 已将 body margin 归零，contentHeight 与 view.height 同为 view px。
                     view?.postDelayed({
                         // WebView 可能已被 onRelease 销毁（快速离开页面）→ 回调里先防御
                         if (released) return@postDelayed
-                        view.evaluateJavascript(
-                            "(function() { return document.body.scrollHeight <= window.innerHeight; })();"
-                        ) { result ->
-                            // 同一 JS/CSS 坐标系（CSS px）比较，不拿 CSS px 去比 view.height（物理 px）。
-                            if (result == "true" && !hasMarkedAsRead.value) {
-                                Log.d(
-                                    "ArticleWebView",
-                                    "Content does not fill the screen, marking as read."
-                                )
-                                updatedOnScrollToBottom()
-                                hasMarkedAsRead.value = true
-                            }
-                            // 页面稳定后回写一次真实位置（force：不会用 0 覆盖已保存位置）
-                            recordScrollPosition(view, force = true)
+                        val snapshot = measureScrollSnapshot(view)
+                        // 高度未就绪（尚未布局）时不判定，避免 0 <= 0 误标已读
+                        if (!hasMarkedAsRead.value && ReadingPositionPolicy.isShortArticle(snapshot)) {
+                            Log.d(
+                                "ArticleWebView",
+                                "Content does not fill the screen, marking as read."
+                            )
+                            updatedOnScrollToBottom()
+                            hasMarkedAsRead.value = true
                         }
-                    }, 500) // 延迟 500ms 执行
+                        // 页面稳定后回写一次真实位置（force：不会用 0 覆盖已保存位置）
+                        recordScrollPosition(view, force = true)
+                    }, 500)
 
                     view?.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
                         // ⚠️ 必须先记录位置、再判抑制窗口：恢复后的真实落点要立刻回写
@@ -832,6 +841,7 @@ fun ArticleWebView(
     // 处理：只就地替换 <style id="miniread-theme-css"> 的 textContent，**不**走 loadDataWithBaseURL，
     // 因此阅读位置、滚动状态都不受影响（正文内容与布局尺寸均未变）。
     // ⚠️ key 用 pageLoadTick（新页面按当前主题构建，需覆盖一次）与 isDarkTheme（切换时刷新）。
+    //    每次 tick/主题变化都无条件 applyThemeCss：isDarkTheme 为唯一来源，避免异步 HTML 构建窗口的竞态。
     //    key 取**解析后的布尔值**而不是 uiModeNight：E-Ink 恒浅色，系统深浅色变化不改变 isDarkTheme，
     //    因此不会触发一次无意义的整页 CSS 重设（墨水屏上那是可见的闪烁）。
     val isDarkTheme = ReaderThemeResolver.isDarkMode(
@@ -864,6 +874,8 @@ fun ArticleWebView(
             pageLoadTick, lastAppliedTypoPageLoadTick
         )
         lastAppliedTypoPageLoadTick = pageLoadTick
+        // 新页面模板的排版表为空、textZoom 初始即 125，默认配置无需重复注入
+        if (isNewPage && typography == ReaderTypography.DEFAULT) return@LaunchedEffect
 
         // 取「改动前」的落点：调节会重排文档，必须按新文档高度重新换算
         val before = if (isNewPage) null else measureScrollSnapshot(webView)
@@ -1042,6 +1054,7 @@ private class ResponseClosingInputStream(
  *    且非文本资源必须传 `null`，否则图片会被按文本解码。
  */
 fun interceptWebRequest(
+    context: Context,
     request: WebResourceRequest,
     refererRules: List<Pair<String, String>>
 ): WebResourceResponse? {
@@ -1069,7 +1082,7 @@ fun interceptWebRequest(
         }
         val modifiedRequest = requestBuilder.build()
 
-        val response = interceptionHttpClient.newCall(modifiedRequest).execute()
+        val response = interceptionHttpClient(context).newCall(modifiedRequest).execute()
 
         if (!response.isSuccessful) {
             // 非 2xx 交回 WebView 自己处理（它可能重试或显示占位）
@@ -1106,6 +1119,11 @@ fun interceptWebRequest(
             WebResourceResponse(
                 mimeType,
                 encoding,
+                response.code,
+                response.message,
+                // 固定 no-store：禁止 WebView 缓存拦截响应，确保每次都经 shouldInterceptRequest
+                // 重发带 Referer 的请求（OkHttp 侧 15MB 缓存仍保留）。
+                mapOf("Cache-Control" to "no-store"),
                 ResponseClosingInputStream(body.byteStream(), response)
             )
         } catch (e: Exception) {

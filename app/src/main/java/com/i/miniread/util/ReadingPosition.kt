@@ -155,4 +155,12 @@ object ReadingPositionPolicy {
         if (force && snapshot.scrollY <= 0) return false
         return true
     }
+
+    /**
+     * 短文判定（自动已读）：内容不满一屏且尺寸已就绪。
+     * 高度未就绪（任一为 0）时返回 false，避免 0 <= 0 误标已读。
+     */
+    fun isShortArticle(snapshot: ScrollSnapshot): Boolean =
+        snapshot.contentHeight > 0 && snapshot.viewportHeight > 0 &&
+            snapshot.contentHeight <= snapshot.viewportHeight
 }
